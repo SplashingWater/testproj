@@ -332,7 +332,9 @@ nav.footer .back{flex:0 0 96px}
       <select data-f="primary_use"><option value="">Choose…</option><option value="commute">Commuting to work or school</option>
         <option value="pleasure">Personal errands</option><option value="business">Business</option>
         <option value="rideshare">Rideshare or delivery</option></select><div class="err"></div></div>
-    <p class="hint" style="font-size:14px">We quote every car at 10,000 miles a year.</p>
+    <div class="field"><label class="lbl">Miles per year</label>
+      <input type="number" data-f="annual_miles" inputmode="numeric" min="0" max="100000" step="500"><div class="err"></div>
+      <div class="hint" style="font-size:13px;margin-top:4px">10,000 is typical. Change it if you drive more or less.</div></div>
   </div>
 </template>
 <datalist id="makes"><option>Toyota<option>Honda<option>Ford<option>Chevrolet<option>Nissan<option>Hyundai<option>Kia
@@ -351,7 +353,7 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 // lose answers. Photos stay in memory only.
 const blankDriver = () => ({first_name:"",last_name:"",date_of_birth:"",marital_status:"",relationship:"",
   license_number:"",license_state:"CA",years_licensed:"",clean_record:null,_scanned:false});
-const blankVehicle = () => ({year:"",make:"",model:"",vin:"",plate_number:"",plate_state:"",ownership:"",primary_use:""});
+const blankVehicle = () => ({year:"",make:"",model:"",vin:"",plate_number:"",plate_state:"",ownership:"",primary_use:"",annual_miles:"10000"});
 const defaultEff = () => { const d = new Date(); d.setDate(d.getDate() + 1); return iso(d); };
 function iso(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
 
@@ -595,7 +597,7 @@ function validateStep(step){
     if (d.license_state === "CA" && d.license_number && !/^[A-Z]\d{7}$/.test(d.license_number)) e[`drivers.${i}.license_number`] = "CA license numbers are 1 letter and 7 digits";
   });
   if (step === "vehicles") S.vehicles.forEach((v, i) => {
-    ["year","make","model","ownership","primary_use"].forEach(k => req(e, `vehicles.${i}.${k}`, v[k]));
+    ["year","make","model","ownership","primary_use","annual_miles"].forEach(k => req(e, `vehicles.${i}.${k}`, v[k]));
     if (!v.vin && !v.plate_number) e[`vehicles.${i}.plate_number`] = "Enter the plate or the VIN";
   });
   if (step === "address") {
@@ -640,7 +642,7 @@ function renderReview(){
   });
   S.vehicles.forEach((v, i) => h += card(`Car ${i + 1}`, "vehicles", dl([["Car", `${v.year} ${v.make} ${v.model}`],
     ["Plate", v.plate_number ? `${v.plate_number} ${v.plate_state}` : ""], ["VIN", v.vin], ["Ownership", L(v.ownership)],
-    ["Use", L(v.primary_use)], ["Miles / year", "10,000"],
+    ["Use", L(v.primary_use)], ["Miles / year", v.annual_miles ? Number(v.annual_miles).toLocaleString() : ""],
     ["Plate photo", photos[`plate_${i}`] ? "Yes" : "No"]])));
   h += card("Address & contact", "address", dl([["Address", `${a.street}${a.unit ? ", " + a.unit : ""}, ${a.city}, ${a.state} ${a.zip}`],
     ["Home", L(a.own_or_rent)], ["Email", S.contact.email], ["Phone", S.contact.phone]]));
