@@ -1,0 +1,261 @@
+import io
+import json
+import os
+import shutil
+import tempfile
+import threading
+import unittest
+import urllib.error
+import urllib.request
+import uuid
+from datetime import date, timedelta
+
+from quote_intake import license, schema, server
+from quote_intake.storage import QuoteStore
+
+TODAY = date(2026, 12, 6)
+JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 200
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 200
+
+AAMVA = ("@\n\x1e\rANSI 636014090102DL00410279ZC03200024DLDAQD1234562\nDCSSAMPLE\nDDEN\n"
+         "DACJOHN\nDDFN\nDADNONE\nDBD01152020\nDBB06201990\nDBA06202028\nDBC1\nDAU069 IN\n"
+         "DAG123 MAIN STREET\nDAISACRAMENTO\nDAJCA\nDAK958220000  \nDCGUSA\n")
+
+
+def valid(**over):
+    r = {
+        "contact": {"email": "Pat@Example.com", "phone": "(916) 555-0100"},
+        "address": {"street": "123 Main St", "city": "Sacramento", "state": "ca",
+                    "zip": "95822", "own_or_rent": "own", "years_at_address": "3"},
+        "drivers": [{"first_name": "Pat", "last_name": "Lee", "date_of_birth": "1990-06-20",
+                     "marital_status": "married", "license_number": "d123 4562",
+                     "license_state": "CA", "age_first_licensed": "16"}],
+        "vehicles": [{"year": "2021", "make": "Toyota", "model": "Camry",
+                      "plate_number": "8abc123", "plate_state": "CA", "ownership": "own",
+                      "primary_use": "commute", "annual_miles": "10000"}],
+        "prior_insurance": {"currently_insured": True, "carrier": "GEICO",
+                            "years_with_carrier": "4", "bodily_injury_limits": "50/100"},
+        "coverage": {"package": "standard",
+                     "effective_date": (TODAY + timedelta(days=1)).isoformat()},
+        "consent": True,
+    }
+    r.update(over)
+    return r
+
+
+class SchemaTests(unittest.TestCase):
+    def test_valid_request_is_cleaned(self):
+        out = schema.normalize(valid(), today=TODAY)
+        self.assertEqual(out["contact"]["email"], "pat@example.com")
+        self.assertEqual(out["contact"]["phone"], "9165550100")
+        self.assertEqual(out["address"]["state"], "CA")
+        self.assertEqual(out["drivers"][0]["license_number"], "D1234562")
+        self.assertEqual(out["drivers"][0]["relationship"], "self")
+        self.assertEqual(out["drivers"][0]["license_read_from"], "typed")
+        self.assertEqual(out["vehicles"][0]["plate_number"], "8ABC123")
+        self.assertEqual(out["coverage"]["bodily_injury"], "100/300")
+
+    def test_errors_are_keyed_by_field(self):
+        bad = valid(drivers=[{"first_name": "", "date_of_birth": "2015-01-01"}], consent=False)
+        with self.assertRaises(schema.ValidationError) as cm:
+            schema.normalize(bad, today=TODAY)
+        e = cm.exception.errors
+        for key in ("drivers.0.first_name", "drivers.0.date_of_birth",
+                    "drivers.0.license_number", "consent"):
+            self.assertIn(key, e)
+
+    def test_vehicle_needs_vin_or_plate_and_vin_format(self):
+        v = valid()["vehicles"][0]
+        v.update(plate_number="", vin="")
+        with self.assertRaises(schema.ValidationError) as cm:
+            schema.normalize(valid(vehicles=[v]), today=TODAY)
+        self.assertIn("vehicles.0.vin", cm.exception.errors)
+        v.update(vin="1HGCM82633A00435O")  # contains O
+        with self.assertRaises(schema.ValidationError):
+            schema.normalize(valid(vehicles=[v]), today=TODAY)
+
+    def test_financed_car_needs_physical_damage(self):
+        v = dict(valid()["vehicles"][0], ownership="finance")
+        with self.assertRaises(schema.ValidationError) as cm:
+            schema.normalize(valid(vehicles=[v], coverage={
+                "package": "state_minimum",
+                "effective_date": TODAY.isoformat()}), today=TODAY)
+        self.assertIn("coverage.package", cm.exception.errors)
+
+    def test_california_only(self):
+        a = dict(valid()["address"], state="NV", zip="89101")
+        with self.assertRaises(schema.ValidationError) as cm:
+            schema.normalize(valid(address=a), today=TODAY)
+        self.assertIn("address.state", cm.exception.errors)
+        a = dict(valid()["address"], zip="10001")
+        with self.assertRaises(schema.ValidationError) as cm:
+            schema.normalize(valid(address=a), today=TODAY)
+        self.assertIn("address.zip", cm.exception.errors)
+
+    def test_ca_license_format_and_minimums(self):
+        d = dict(valid()["drivers"][0], license_number="12345")
+        with self.assertRaises(schema.ValidationError) as cm:
+            schema.normalize(valid(drivers=[d]), today=TODAY)
+        self.assertIn("drivers.0.license_number", cm.exception.errors)
+        out = schema.normalize(valid(coverage={"package": "state_minimum",
+                                               "effective_date": TODAY.isoformat()}), today=TODAY)
+        self.assertEqual((out["coverage"]["bodily_injury"], out["coverage"]["property_damage"]),
+                         ("30/60", "15"))
+        self.assertNotIn("gender", out["drivers"][0])
+
+    def test_effective_date_window(self):
+        with self.assertRaises(schema.ValidationError) as cm:
+            schema.normalize(valid(coverage={"package": "standard",
+                                             "effective_date": "2027-03-01"}), today=TODAY)
+        self.assertIn("coverage.effective_date", cm.exception.errors)
+
+    def test_license_scan_metadata_is_kept(self):
+        out = schema.normalize(valid(license_scan=[{"source": "barcode",
+                                                    "expires": "2028-06-20"}]), today=TODAY)
+        self.assertEqual(out["drivers"][0]["license_read_from"], "barcode")
+        self.assertEqual(out["drivers"][0]["license_expires"], "2028-06-20")
+
+
+class LicenseTests(unittest.TestCase):
+    def test_parse_aamva(self):
+        f = license.parse_aamva(AAMVA)
+        self.assertEqual((f["first_name"], f["middle_name"], f["last_name"]), ("John", "", "Sample"))
+        self.assertEqual(f["date_of_birth"], "1990-06-20")
+        self.assertNotIn("gender", f)
+        self.assertEqual(f["license_number"], "D1234562")
+        self.assertEqual(f["license_state"], "CA")
+        self.assertEqual(f["license_expires"], "2028-06-20")
+        self.assertEqual(f["address"], {"street": "123 Main Street", "city": "Sacramento",
+                                        "state": "CA", "zip": "95822"})
+
+    def test_parse_aamva_v1_full_name_and_zip4(self):
+        text = ("@\n\x1e\rANSI 6360100101DL00290190DLDAQS12345678\nDAASMITH,JANE,Q\n"
+                "DBB19850102\nDAG1 ELM ST\nDAIMIAMI\nDAJFL\nDAK331011234\nDBC2\n")
+        f = license.parse_aamva(text)
+        self.assertEqual((f["first_name"], f["middle_name"], f["last_name"]), ("Jane", "Q", "Smith"))
+        self.assertEqual(f["address"]["zip"], "33101-1234")
+
+    def test_not_a_license(self):
+        self.assertIsNone(license.parse_aamva("hello world"))
+        self.assertIsNone(license.parse_aamva(""))
+
+    def test_scan_flags_expired_license(self):
+        r = license.scan(barcode_text=AAMVA, today=date(2029, 1, 1))
+        self.assertEqual(r["source"], "barcode")
+        self.assertTrue(any("expired" in w for w in r["warnings"]))
+
+    def test_scan_nothing_readable(self):
+        r = license.scan(barcode_text="", back=JPEG)
+        self.assertIsNone(r["fields"])
+
+
+class StoreTests(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.store = QuoteStore(self.dir)
+
+    def tearDown(self):
+        shutil.rmtree(self.dir)
+
+    def test_create_and_read_back(self):
+        rec = schema.normalize(valid())
+        stored = self.store.create(rec, {"license_front_0": JPEG, "plate_0": PNG})
+        self.assertEqual(self.store.get(stored["id"])["drivers"][0]["license_front_photo"],
+                         "license_front_0.jpg")
+        self.assertEqual(stored["vehicles"][0]["plate_photo"], "plate_0.png")
+        path = self.store.photo_path(stored["id"], "plate_0.png")
+        self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
+        self.assertEqual(len(self.store.list()), 1)
+
+    def test_rejects_bad_photos(self):
+        rec = schema.normalize(valid())
+        from quote_intake.storage import PhotoError
+        with self.assertRaises(PhotoError):
+            self.store.create(rec, {"plate_0": b"not an image"})
+        with self.assertRaises(PhotoError):
+            self.store.create(rec, {"plate_3": JPEG})  # no 4th vehicle
+        with self.assertRaises(PhotoError):
+            self.store.create(rec, {"../../etc": JPEG})
+        self.assertEqual(os.listdir(self.dir), [])
+
+    def test_rejects_path_tricks(self):
+        with self.assertRaises(KeyError):
+            self.store.get("../../etc/passwd")
+        with self.assertRaises(KeyError):
+            self.store.photo_path("qr_0000000000000000", "../record.json")
+
+
+def multipart(fields, files):
+    boundary = uuid.uuid4().hex
+    buf = io.BytesIO()
+    for k, v in fields.items():
+        buf.write(f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n'.encode())
+        buf.write(v.encode() + b"\r\n")
+    for k, v in files.items():
+        buf.write(f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"; '
+                  f'filename="{k}.jpg"\r\nContent-Type: image/jpeg\r\n\r\n'.encode())
+        buf.write(v + b"\r\n")
+    buf.write(f"--{boundary}--\r\n".encode())
+    return buf.getvalue(), f"multipart/form-data; boundary={boundary}"
+
+
+class ServerTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.dir = tempfile.mkdtemp()
+        server.Handler.store = QuoteStore(cls.dir)
+        server.Handler.log_message = lambda *a: None
+        cls.httpd = server.ThreadingServer(("127.0.0.1", 0), server.Handler)
+        cls.base = f"http://127.0.0.1:{cls.httpd.server_address[1]}"
+        threading.Thread(target=cls.httpd.serve_forever, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.httpd.shutdown()
+        cls.httpd.server_close()
+        shutil.rmtree(cls.dir)
+
+    def post(self, path, fields, files):
+        body, ctype = multipart(fields, files)
+        req = urllib.request.Request(self.base + path, data=body,
+                                     headers={"Content-Type": ctype}, method="POST")
+        try:
+            with urllib.request.urlopen(req) as r:
+                return r.status, json.load(r)
+        except urllib.error.HTTPError as e:
+            return e.code, json.load(e)
+
+    def test_form_page(self):
+        with urllib.request.urlopen(self.base + "/") as r:
+            self.assertIn(b"Car insurance quote", r.read())
+
+    def test_submit_round_trip(self):
+        data = valid(coverage={"package": "premium",
+                               "effective_date": (date.today() + timedelta(days=3)).isoformat()})
+        status, body = self.post("/api/quote-requests", {"data": json.dumps(data)},
+                                 {"license_front_0": JPEG, "license_back_0": JPEG, "plate_0": JPEG})
+        self.assertEqual(status, 201, body)
+        with urllib.request.urlopen(f"{self.base}/api/quote-requests/{body['id']}") as r:
+            rec = json.load(r)
+        self.assertEqual(len(rec["photos"]), 3)
+        self.assertEqual(rec["coverage"]["bodily_injury"], "250/500")
+        with urllib.request.urlopen(
+                f"{self.base}/api/quote-requests/{body['id']}/photos/plate_0.jpg") as r:
+            self.assertEqual(r.read(), JPEG)
+
+    def test_submit_validation_errors(self):
+        status, body = self.post("/api/quote-requests", {"data": json.dumps({"consent": True})}, {})
+        self.assertEqual(status, 422)
+        self.assertIn("drivers", body["fields"])
+
+    def test_license_scan_endpoint(self):
+        status, body = self.post("/api/license-scan", {"barcode": AAMVA}, {"back": JPEG})
+        self.assertEqual(status, 200)
+        self.assertEqual(body["source"], "barcode")
+        self.assertEqual(body["fields"]["last_name"], "Sample")
+        status, body = self.post("/api/license-scan", {}, {"back": b"nope"})
+        self.assertEqual(status, 422)
+
+
+if __name__ == "__main__":
+    unittest.main()

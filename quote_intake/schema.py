@@ -1,0 +1,320 @@
+"""Shape and validation of a quote request record.
+
+A quote request is one JSON document holding everything a carrier quote form
+is likely to ask for: contact, garaging address, drivers, vehicles, prior
+insurance and coverage choices. Photos are stored next to the record and
+referenced by file name.
+
+Lines marked GUESS are assumptions about what carriers need; revisit them once
+we map real carrier quote forms.
+"""
+
+import re
+from datetime import date
+
+US_STATES = {
+    "AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "DC", "FL", "GA", "HI", "ID",
+    "IL", "IN", "IA", "KS", "KY", "LA", "ME", "MD", "MA", "MI", "MN", "MS", "MO",
+    "MT", "NE", "NV", "NH", "NJ", "NM", "NY", "NC", "ND", "OH", "OK", "OR", "PA",
+    "RI", "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV", "WI", "WY",
+}
+
+# California only for now. Widen this set when we add states.
+SUPPORTED_STATES = {"CA"}
+# CA minimum liability since 2025-01-01 (SB 1107): 30/60/15.
+CA_MIN_BI, CA_MIN_PD = "30/60", "15"
+CA_ZIP_RE = re.compile(r"^9[0-6]\d{3}(-\d{4})?$")
+# CA driver license: one letter + 7 digits.
+CA_DL_RE = re.compile(r"^[A-Z]\d{7}$")
+
+# GUESS: most carriers cap online quotes around 4-6 drivers/vehicles.
+MAX_DRIVERS = 6
+MAX_VEHICLES = 6
+
+RELATIONSHIPS = {"self", "spouse", "child", "parent", "other_relative", "other"}
+MARITAL = {"single", "married", "divorced", "widowed", "separated", "domestic_partner"}
+OWNERSHIP = {"own", "finance", "lease"}
+USES = {"commute", "pleasure", "business", "rideshare"}
+OWN_RENT = {"own", "rent", "other"}
+
+# GUESS: limit menus follow the common split-limit tiers in $1,000s.
+BI_LIMITS = {"30/60", "50/100", "100/300", "250/500", "500/500"}
+PD_LIMITS = {"15", "25", "50", "100", "250"}
+UM_LIMITS = {"none", "match_bi", "30/60", "50/100", "100/300"}
+# Older CA policies may still show pre-2025 limits.
+PRIOR_BI_LIMITS = BI_LIMITS | {"15/30", "25/50", "unknown"}
+MEDPAY = {"none", "1000", "2500", "5000", "10000"}
+DEDUCTIBLES = {"none", "250", "500", "1000", "2000"}
+PACKAGES = {"state_minimum", "standard", "premium", "custom"}
+
+PACKAGE_PRESETS = {
+    "state_minimum": {"bodily_injury": CA_MIN_BI, "property_damage": CA_MIN_PD,
+                      "uninsured_motorist": "none", "medical_payments": "none",
+                      "comprehensive_deductible": "none", "collision_deductible": "none",
+                      "rental": False, "roadside": False},
+    "standard": {"bodily_injury": "100/300", "property_damage": "100",
+                 "uninsured_motorist": "match_bi", "medical_payments": "5000",
+                 "comprehensive_deductible": "500", "collision_deductible": "500",
+                 "rental": True, "roadside": True},
+    "premium": {"bodily_injury": "250/500", "property_damage": "250",
+                "uninsured_motorist": "match_bi", "medical_payments": "10000",
+                "comprehensive_deductible": "250", "collision_deductible": "500",
+                "rental": True, "roadside": True},
+}
+
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+ZIP_RE = re.compile(r"^\d{5}(-\d{4})?$")
+VIN_RE = re.compile(r"^[A-HJ-NPR-Z0-9]{17}$")
+PLATE_RE = re.compile(r"^[A-Z0-9 \-]{1,8}$")
+
+
+class ValidationError(Exception):
+    def __init__(self, errors):
+        super().__init__("; ".join(f"{k}: {v}" for k, v in errors.items()))
+        self.errors = errors
+
+
+def _s(value):
+    return value.strip() if isinstance(value, str) else ""
+
+
+def _parse_date(text):
+    try:
+        return date.fromisoformat(text)
+    except (TypeError, ValueError):
+        return None
+
+
+class _Checker:
+    def __init__(self):
+        self.errors = {}
+
+    def req(self, path, value, label="Required"):
+        if not value:
+            self.errors[path] = label
+        return value
+
+    def choice(self, path, value, allowed, required=True):
+        if value == "" and not required:
+            return value
+        if value not in allowed:
+            self.errors[path] = "Pick one of the options"
+        return value
+
+    def int_range(self, path, value, lo, hi, required=True):
+        if value in (None, "") and not required:
+            return None
+        try:
+            n = int(value)
+        except (TypeError, ValueError):
+            self.errors[path] = "Enter a number"
+            return None
+        if not lo <= n <= hi:
+            self.errors[path] = f"Must be between {lo} and {hi}"
+        return n
+
+
+def normalize(raw, today=None):
+    """Validate a submitted quote request and return a cleaned copy.
+
+    Raises ValidationError with a {field_path: message} dict on bad input.
+    """
+    today = today or date.today()
+    c = _Checker()
+    raw = raw if isinstance(raw, dict) else {}
+
+    # Contact
+    rc = raw.get("contact") or {}
+    contact = {
+        "email": c.req("contact.email", _s(rc.get("email")).lower()),
+        "phone": re.sub(r"\D", "", _s(rc.get("phone"))),
+    }
+    if contact["email"] and not EMAIL_RE.match(contact["email"]):
+        c.errors["contact.email"] = "Enter a valid email"
+    if len(contact["phone"]) == 11 and contact["phone"].startswith("1"):
+        contact["phone"] = contact["phone"][1:]
+    if len(contact["phone"]) != 10:
+        c.errors["contact.phone"] = "Enter a 10-digit US phone number"
+
+    # Garaging address
+    ra = raw.get("address") or {}
+    address = {
+        "street": c.req("address.street", _s(ra.get("street"))),
+        "unit": _s(ra.get("unit")),
+        "city": c.req("address.city", _s(ra.get("city"))),
+        "state": _s(ra.get("state")).upper() or "CA",
+        "zip": _s(ra.get("zip")),
+        "own_or_rent": c.choice("address.own_or_rent", _s(ra.get("own_or_rent")), OWN_RENT),
+        "years_at_address": c.int_range("address.years_at_address",
+                                        ra.get("years_at_address"), 0, 99, required=False),
+    }
+    if address["state"] not in SUPPORTED_STATES:
+        c.errors["address.state"] = "We can only quote cars kept in California right now"
+    if not ZIP_RE.match(address["zip"]):
+        c.errors["address.zip"] = "Enter a 5-digit ZIP"
+    elif address["state"] == "CA" and not CA_ZIP_RE.match(address["zip"]):
+        c.errors["address.zip"] = "That isn't a California ZIP"
+
+    # Drivers
+    rdrivers = raw.get("drivers") or []
+    if not isinstance(rdrivers, list) or not rdrivers:
+        c.errors["drivers"] = "Add at least one driver"
+        rdrivers = []
+    if len(rdrivers) > MAX_DRIVERS:
+        c.errors["drivers"] = f"At most {MAX_DRIVERS} drivers"
+    drivers = []
+    for i, rd in enumerate(rdrivers[:MAX_DRIVERS]):
+        rd = rd if isinstance(rd, dict) else {}
+        p = f"drivers.{i}"
+        d = {
+            "first_name": c.req(f"{p}.first_name", _s(rd.get("first_name"))),
+            "last_name": c.req(f"{p}.last_name", _s(rd.get("last_name"))),
+            "date_of_birth": _s(rd.get("date_of_birth")),
+            "marital_status": c.choice(f"{p}.marital_status", _s(rd.get("marital_status")), MARITAL),
+            "relationship": c.choice(f"{p}.relationship",
+                                     "self" if i == 0 else _s(rd.get("relationship")),
+                                     RELATIONSHIPS),
+            "license_number": c.req(f"{p}.license_number",
+                                    re.sub(r"\s", "", _s(rd.get("license_number"))).upper()),
+            "license_state": c.choice(f"{p}.license_state",
+                                      _s(rd.get("license_state")).upper(), US_STATES),
+            # GUESS: carriers usually ask age first licensed or years licensed.
+            "age_first_licensed": c.int_range(f"{p}.age_first_licensed",
+                                              rd.get("age_first_licensed"), 14, 99),
+            # CA Good Driver Discount (Ins. Code 1861.025) looks back 3 years:
+            # at-fault accidents and moving violations. DUI looks back 10.
+            "accidents_3yr": c.int_range(f"{p}.accidents_3yr", rd.get("accidents_3yr") or 0, 0, 20),
+            "violations_3yr": c.int_range(f"{p}.violations_3yr", rd.get("violations_3yr") or 0, 0, 20),
+            "dui_10yr": bool(rd.get("dui_10yr")),
+        }
+        if d["license_state"] == "CA" and d["license_number"] and not CA_DL_RE.match(d["license_number"]):
+            c.errors[f"{p}.license_number"] = "CA license numbers are 1 letter and 7 digits"
+        dob = _parse_date(d["date_of_birth"])
+        if not dob:
+            c.errors[f"{p}.date_of_birth"] = "Enter a date of birth"
+        else:
+            age = today.year - dob.year - ((today.month, today.day) < (dob.month, dob.day))
+            if not 15 <= age <= 110:
+                c.errors[f"{p}.date_of_birth"] = "Driver must be 15 or older"
+        drivers.append(d)
+
+    # What the license scan found, so carriers/reviewers know which fields
+    # came off the card and which the user typed.
+    scans = raw.get("license_scan") if isinstance(raw.get("license_scan"), list) else []
+    for d, sc in zip(drivers, scans):
+        sc = sc if isinstance(sc, dict) else {}
+        src = _s(sc.get("source"))
+        d["license_read_from"] = src if src in ("barcode", "photo_ai") else "typed"
+        for k in ("issued", "expires"):
+            v = _s(sc.get(k))
+            d[f"license_{k}"] = v if _parse_date(v) else ""
+    for d in drivers[len(scans):]:
+        d.update({"license_read_from": "typed", "license_issued": "", "license_expires": ""})
+
+    # Vehicles
+    rvehicles = raw.get("vehicles") or []
+    if not isinstance(rvehicles, list) or not rvehicles:
+        c.errors["vehicles"] = "Add at least one vehicle"
+        rvehicles = []
+    if len(rvehicles) > MAX_VEHICLES:
+        c.errors["vehicles"] = f"At most {MAX_VEHICLES} vehicles"
+    vehicles = []
+    for i, rv in enumerate(rvehicles[:MAX_VEHICLES]):
+        rv = rv if isinstance(rv, dict) else {}
+        p = f"vehicles.{i}"
+        v = {
+            "year": c.int_range(f"{p}.year", rv.get("year"), 1981, today.year + 2),
+            "make": c.req(f"{p}.make", _s(rv.get("make"))),
+            "model": c.req(f"{p}.model", _s(rv.get("model"))),
+            "vin": re.sub(r"[\s-]", "", _s(rv.get("vin"))).upper(),
+            "plate_number": re.sub(r"\s+", " ", _s(rv.get("plate_number"))).upper(),
+            "plate_state": c.choice(f"{p}.plate_state", _s(rv.get("plate_state")).upper(),
+                                    US_STATES, required=False),
+            "ownership": c.choice(f"{p}.ownership", _s(rv.get("ownership")), OWNERSHIP),
+            "primary_use": c.choice(f"{p}.primary_use", _s(rv.get("primary_use")), USES),
+            "annual_miles": c.int_range(f"{p}.annual_miles", rv.get("annual_miles"), 0, 100000),
+        }
+        # GUESS: VIN is optional now (we may decode it from the plate later),
+        # but if given it must look like a real 17-character VIN.
+        if v["vin"] and not VIN_RE.match(v["vin"]):
+            c.errors[f"{p}.vin"] = "VIN is 17 letters/numbers (no I, O or Q)"
+        if v["plate_number"] and not PLATE_RE.match(v["plate_number"]):
+            c.errors[f"{p}.plate_number"] = "Up to 8 letters, numbers or dashes"
+        if not v["vin"] and not v["plate_number"]:
+            c.errors[f"{p}.vin"] = "Enter the VIN or the license plate"
+        vehicles.append(v)
+
+    # Prior insurance
+    rp = raw.get("prior_insurance") or {}
+    insured = bool(rp.get("currently_insured"))
+    prior = {"currently_insured": insured, "carrier": "", "years_with_carrier": None,
+             "bodily_injury_limits": "", "expiration_date": "", "lapse_reason": ""}
+    if insured:
+        prior["carrier"] = c.req("prior_insurance.carrier", _s(rp.get("carrier")))
+        prior["years_with_carrier"] = c.int_range("prior_insurance.years_with_carrier",
+                                                  rp.get("years_with_carrier"), 0, 60)
+        prior["bodily_injury_limits"] = c.choice("prior_insurance.bodily_injury_limits",
+                                                 _s(rp.get("bodily_injury_limits")),
+                                                 PRIOR_BI_LIMITS)
+        prior["expiration_date"] = _s(rp.get("expiration_date"))
+        if prior["expiration_date"] and not _parse_date(prior["expiration_date"]):
+            c.errors["prior_insurance.expiration_date"] = "Enter a valid date"
+    else:
+        prior["lapse_reason"] = _s(rp.get("lapse_reason"))
+
+    # Coverage
+    rcov = raw.get("coverage") or {}
+    package = c.choice("coverage.package", _s(rcov.get("package")), PACKAGES)
+    if package in PACKAGE_PRESETS:
+        cov = dict(PACKAGE_PRESETS[package])
+    elif package != "custom":
+        cov = dict(PACKAGE_PRESETS["standard"])
+    if package == "custom":
+        cov = {
+            "bodily_injury": c.choice("coverage.bodily_injury", _s(rcov.get("bodily_injury")), BI_LIMITS),
+            "property_damage": c.choice("coverage.property_damage", _s(rcov.get("property_damage")), PD_LIMITS),
+            "uninsured_motorist": c.choice("coverage.uninsured_motorist",
+                                           _s(rcov.get("uninsured_motorist")), UM_LIMITS),
+            "medical_payments": c.choice("coverage.medical_payments",
+                                         _s(rcov.get("medical_payments")), MEDPAY),
+            "comprehensive_deductible": c.choice("coverage.comprehensive_deductible",
+                                                 _s(rcov.get("comprehensive_deductible")), DEDUCTIBLES),
+            "collision_deductible": c.choice("coverage.collision_deductible",
+                                             _s(rcov.get("collision_deductible")), DEDUCTIBLES),
+            "rental": bool(rcov.get("rental")),
+            "roadside": bool(rcov.get("roadside")),
+        }
+    # Lenders require physical damage coverage on financed/leased cars.
+    if package and (cov["collision_deductible"] == "none"
+                    or cov["comprehensive_deductible"] == "none"):
+        if any(v["ownership"] in ("finance", "lease") for v in vehicles):
+            c.errors["coverage.package" if package in PACKAGE_PRESETS
+                     else "coverage.collision_deductible"] = (
+                "Financed or leased cars need comprehensive and collision")
+    cov["package"] = package
+    eff = _s(rcov.get("effective_date"))
+    eff_d = _parse_date(eff)
+    if not eff_d:
+        c.errors["coverage.effective_date"] = "Pick a start date"
+    elif not 0 <= (eff_d - today).days <= 60:
+        # GUESS: carriers typically allow binding 0-60 days out.
+        c.errors["coverage.effective_date"] = "Start date must be within the next 60 days"
+    cov["effective_date"] = eff
+    coverage = cov
+
+    consent = bool(raw.get("consent"))
+    if not consent:
+        c.errors["consent"] = "Please agree so we can request quotes"
+
+    if c.errors:
+        raise ValidationError(c.errors)
+
+    return {
+        "contact": contact,
+        "address": address,
+        "drivers": drivers,
+        "vehicles": vehicles,
+        "prior_insurance": prior,
+        "coverage": coverage,
+        "consent": consent,
+    }

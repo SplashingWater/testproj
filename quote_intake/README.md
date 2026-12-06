@@ -1,0 +1,65 @@
+# Quote intake (California personal auto)
+
+Phone-friendly form that collects what a carrier needs for a personal auto
+quote and saves it as one quote request record. Separate from
+`project_manager.py`. Standard library only; optional extras below.
+
+## Run
+
+    AGENCY_NAME="Your Agency" AGENCY_CA_LICENSE="0X00000" \
+      python3 -m quote_intake.server --host 0.0.0.0 --port 8780
+
+Open `http://<your-computer-ip>:8780` on a phone on the same Wi-Fi. Requests
+are saved under `~/.quote_intake/requests/<id>/` (record.json + photos,
+owner-only permissions). Override with `--data-dir` or `QUOTE_DATA_DIR`.
+
+Tests: `python3 -m unittest tests.test_quote_intake`
+
+## Flow
+
+1. **Drivers**: photo of the back of each license (PDF417 barcode) and the
+   front. The barcode fills name, date of birth, license number and state,
+   and the main driver's address. The user checks and edits, then answers
+   what the card doesn't hold: marital status, age first licensed, accidents
+   and tickets in 3 years (CA Good Driver lookback), DUI in 10 years.
+2. **Vehicles**: plate photo, plate or VIN, year/make/model, ownership,
+   use, annual miles.
+3. **Address & contact**: garaging address (California only), email, phone.
+4. **Current insurance**: optional details; "No" is never a dead end.
+5. **Coverage**: CA minimum (30/60/15), Standard, Premium, or custom.
+6. **Review & consent**, then submit.
+
+## California rules built in
+
+- Garaging address must be in CA (CA ZIP check). `schema.SUPPORTED_STATES`.
+- Gender is not asked and is not read from the license (barred as a CA
+  rating factor). Credit is not collected.
+- CA minimum liability is 30/60/15 (since 2025-01-01).
+- CA license numbers are checked as 1 letter + 7 digits.
+- The agency name and CA license number show on the form and are saved on
+  every record (needed on written quotes and quote emails).
+
+## Reading the license
+
+`license.scan()` tries, in order:
+
+1. Barcode text decoded in the browser (`BarcodeDetector`, Chrome on
+   Android/desktop; not iOS Safari).
+2. Server-side barcode decode if `zxing-cpp` and `Pillow` are installed.
+3. AI read of the front with Claude (`claude-opus-5-5`) if the `anthropic`
+   package is installed and credentials are set (`ant auth login` or
+   `ANTHROPIC_API_KEY`). Uses structured output and server-side refusal
+   fallback.
+
+If none work, the user types the details.
+
+## API
+
+    POST /api/license-scan        multipart: barcode, back, front -> {source, fields, warnings}
+    POST /api/quote-requests      multipart: data (JSON) + license_front_N, license_back_N, plate_N
+    GET  /api/quote-requests      list
+    GET  /api/quote-requests/<id> one record
+    GET  /api/quote-requests/<id>/photos/<file>
+
+There is no login yet: anyone who can reach the server can read requests.
+Keep it on localhost or a private network until auth is added.
