@@ -19,9 +19,9 @@ US_STATES = {
     "RI", "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV", "WI", "WY",
 }
 
-# Agency rule (Min, 2026-12-06): mileage is pre-filled at 10,000 a year and
-# the driver can change it.
-DEFAULT_ANNUAL_MILES = 10000
+# Agency rule (Min, 2026-12-06): mileage is pre-filled at 10,000 a year; the
+# driver can raise it but not lower it.
+DEFAULT_ANNUAL_MILES = MIN_ANNUAL_MILES = 10000
 
 # California only for now. Widen this set when we add states.
 SUPPORTED_STATES = {"CA"}
@@ -245,7 +245,8 @@ def normalize(raw, today=None):
             "ownership": c.choice(f"{p}.ownership", _s(rv.get("ownership")), OWNERSHIP),
             "primary_use": c.choice(f"{p}.primary_use", _s(rv.get("primary_use")), USES),
             "annual_miles": c.int_range(f"{p}.annual_miles",
-                                        rv.get("annual_miles") or DEFAULT_ANNUAL_MILES, 0, 100000),
+                                        rv.get("annual_miles") or DEFAULT_ANNUAL_MILES,
+                                        MIN_ANNUAL_MILES, 100000),
         }
         # GUESS: VIN is optional now (we may decode it from the plate later),
         # but if given it must look like a real 17-character VIN.

@@ -23,7 +23,7 @@ Tests: `python3 -m unittest tests.test_quote_intake`
    they had any accidents, tickets or DUIs in 3 years (agency rule: clean
    records only, so "yes" stops the quote with a polite message).
 2. **Vehicles**: plate photo, plate or VIN, year/make/model, ownership,
-   use, annual miles (pre-filled at 10,000, editable; agency rule).
+   use, annual miles (pre-filled at 10,000; can be raised, not lowered; agency rule).
 3. **Address & contact**: garaging address defaults to the main driver's
    license address and the user confirms it (or enters another CA address);
    email, phone.

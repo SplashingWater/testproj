@@ -106,8 +106,12 @@ class SchemaTests(unittest.TestCase):
     def test_clean_record_and_assumed_miles(self):
         out = schema.normalize(valid(), today=TODAY)
         self.assertEqual(out["vehicles"][0]["annual_miles"], 10000)
+        v = dict(valid()["vehicles"][0], annual_miles="15000")
+        self.assertEqual(schema.normalize(valid(vehicles=[v]), today=TODAY)["vehicles"][0]["annual_miles"], 15000)
         v = dict(valid()["vehicles"][0], annual_miles="6000")
-        self.assertEqual(schema.normalize(valid(vehicles=[v]), today=TODAY)["vehicles"][0]["annual_miles"], 6000)
+        with self.assertRaises(schema.ValidationError) as cm:
+            schema.normalize(valid(vehicles=[v]), today=TODAY)
+        self.assertIn("vehicles.0.annual_miles", cm.exception.errors)
         self.assertTrue(out["drivers"][0]["clean_record"])
         d = dict(valid()["drivers"][0], clean_record=False)
         with self.assertRaises(schema.ValidationError) as cm:

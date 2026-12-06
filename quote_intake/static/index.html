@@ -333,8 +333,8 @@ nav.footer .back{flex:0 0 96px}
         <option value="pleasure">Personal errands</option><option value="business">Business</option>
         <option value="rideshare">Rideshare or delivery</option></select><div class="err"></div></div>
     <div class="field"><label class="lbl">Miles per year</label>
-      <input type="number" data-f="annual_miles" inputmode="numeric" min="0" max="100000" step="500"><div class="err"></div>
-      <div class="hint" style="font-size:13px;margin-top:4px">10,000 is typical. Change it if you drive more or less.</div></div>
+      <input type="number" data-f="annual_miles" inputmode="numeric" min="10000" max="100000" step="500"><div class="err"></div>
+      <div class="hint" style="font-size:13px;margin-top:4px">We quote at least 10,000. Raise it if you drive more.</div></div>
   </div>
 </template>
 <datalist id="makes"><option>Toyota<option>Honda<option>Ford<option>Chevrolet<option>Nissan<option>Hyundai<option>Kia
@@ -599,6 +599,7 @@ function validateStep(step){
   if (step === "vehicles") S.vehicles.forEach((v, i) => {
     ["year","make","model","ownership","primary_use","annual_miles"].forEach(k => req(e, `vehicles.${i}.${k}`, v[k]));
     if (!v.vin && !v.plate_number) e[`vehicles.${i}.plate_number`] = "Enter the plate or the VIN";
+    if (v.annual_miles !== "" && Number(v.annual_miles) < 10000) e[`vehicles.${i}.annual_miles`] = "Miles per year can't be less than 10,000";
   });
   if (step === "address") {
     const same = S.address.garaging_same_as_license, la = S._licenseAddr;
