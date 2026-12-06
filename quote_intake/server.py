@@ -36,14 +36,14 @@ DEFAULT_PORT = 8780
 # on every quote request.
 AGENCY = {
     "name": os.environ.get("AGENCY_NAME", ""),
-    "ca_license_number": os.environ.get("AGENCY_CA_LICENSE", ""),
+    "ca_license_number": os.environ.get("AGENCY_CA_LICENSE", "0M47039"),
 }
 
 
 def agency_line():
-    if not AGENCY["name"] and not AGENCY["ca_license_number"]:
-        return "Agency name and CA license # not set (AGENCY_NAME, AGENCY_CA_LICENSE)"
-    return f"{AGENCY['name']} · CA License #{AGENCY['ca_license_number']}"
+    parts = [AGENCY["name"], f"CA License #{AGENCY['ca_license_number']}"
+             if AGENCY["ca_license_number"] else ""]
+    return " · ".join(p for p in parts if p)
 
 
 def parse_multipart(content_type, body):

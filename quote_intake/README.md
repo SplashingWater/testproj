@@ -6,8 +6,7 @@ quote and saves it as one quote request record. Separate from
 
 ## Run
 
-    AGENCY_NAME="Your Agency" AGENCY_CA_LICENSE="0X00000" \
-      python3 -m quote_intake.server --host 0.0.0.0 --port 8780
+    AGENCY_NAME="Your Agency" python3 -m quote_intake.server --host 0.0.0.0 --port 8780
 
 Open `http://<your-computer-ip>:8780` on a phone on the same Wi-Fi. Requests
 are saved under `~/.quote_intake/requests/<id>/` (record.json + photos,
@@ -20,11 +19,14 @@ Tests: `python3 -m unittest tests.test_quote_intake`
 1. **Drivers**: photo of the back of each license (PDF417 barcode) and the
    front. The barcode fills name, date of birth, license number and state,
    and the main driver's address. The user checks and edits, then answers
-   what the card doesn't hold: marital status, age first licensed, accidents
-   and tickets in 3 years (CA Good Driver lookback), DUI in 10 years.
+   what the card doesn't hold: marital status, years licensed, and whether
+   they had any accidents, tickets or DUIs in 3 years (agency rule: clean
+   records only, so "yes" stops the quote with a polite message).
 2. **Vehicles**: plate photo, plate or VIN, year/make/model, ownership,
-   use, annual miles.
-3. **Address & contact**: garaging address (California only), email, phone.
+   use. Annual mileage is assumed at 10,000 (agency rule).
+3. **Address & contact**: garaging address defaults to the main driver's
+   license address and the user confirms it (or enters another CA address);
+   email, phone.
 4. **Current insurance**: optional details; "No" is never a dead end.
 5. **Coverage**: CA minimum (30/60/15), Standard, Premium, or custom.
 6. **Review & consent**, then submit.
@@ -36,7 +38,8 @@ Tests: `python3 -m unittest tests.test_quote_intake`
   rating factor). Credit is not collected.
 - CA minimum liability is 30/60/15 (since 2025-01-01).
 - CA license numbers are checked as 1 letter + 7 digits.
-- The agency name and CA license number show on the form and are saved on
+- The agency name and CA license number (default 0M47039, override with
+  `AGENCY_CA_LICENSE`) show on the form and are saved on
   every record (needed on written quotes and quote emails).
 
 ## Reading the license

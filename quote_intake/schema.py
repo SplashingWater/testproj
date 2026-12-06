@@ -19,6 +19,9 @@ US_STATES = {
     "RI", "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV", "WI", "WY",
 }
 
+# Agency rule (Min, 2026-12-06): every car is quoted at 10,000 miles a year.
+ASSUMED_ANNUAL_MILES = 10000
+
 # California only for now. Widen this set when we add states.
 SUPPORTED_STATES = {"CA"}
 # CA minimum liability since 2025-01-01 (SB 1107): 30/60/15.
@@ -147,6 +150,10 @@ def normalize(raw, today=None):
         "own_or_rent": c.choice("address.own_or_rent", _s(ra.get("own_or_rent")), OWN_RENT),
         "years_at_address": c.int_range("address.years_at_address",
                                         ra.get("years_at_address"), 0, 99, required=False),
+        # Agency rule: garaging ZIP defaults to the main driver's license
+        # address and the user confirms it. None = no license address read.
+        "garaging_same_as_license": ra.get("garaging_same_as_license")
+        if isinstance(ra.get("garaging_same_as_license"), bool) else None,
     }
     if address["state"] not in SUPPORTED_STATES:
         c.errors["address.state"] = "We can only quote cars kept in California right now"
@@ -178,17 +185,19 @@ def normalize(raw, today=None):
                                     re.sub(r"\s", "", _s(rd.get("license_number"))).upper()),
             "license_state": c.choice(f"{p}.license_state",
                                       _s(rd.get("license_state")).upper(), US_STATES),
-            # GUESS: carriers usually ask age first licensed or years licensed.
-            "age_first_licensed": c.int_range(f"{p}.age_first_licensed",
-                                              rd.get("age_first_licensed"), 14, 99),
-            # CA Good Driver Discount (Ins. Code 1861.025) looks back 3 years:
-            # at-fault accidents and moving violations. DUI looks back 10.
-            "accidents_3yr": c.int_range(f"{p}.accidents_3yr", rd.get("accidents_3yr") or 0, 0, 20),
-            "violations_3yr": c.int_range(f"{p}.violations_3yr", rd.get("violations_3yr") or 0, 0, 20),
-            "dui_10yr": bool(rd.get("dui_10yr")),
+            # Prop 103 rates on years of driving experience; asked directly.
+            "years_licensed": c.int_range(f"{p}.years_licensed", rd.get("years_licensed"), 0, 80),
+            # Agency rule (Min, 2026-12-06): only quote drivers with no
+            # accidents or violations. GUESS: 3-year lookback, matching the
+            # CA Good Driver Discount window (Ins. Code 1861.025).
+            "clean_record": rd.get("clean_record") is True,
         }
         if d["license_state"] == "CA" and d["license_number"] and not CA_DL_RE.match(d["license_number"]):
             c.errors[f"{p}.license_number"] = "CA license numbers are 1 letter and 7 digits"
+        if rd.get("clean_record") is not True:
+            c.errors[f"{p}.clean_record"] = (
+                "We can only quote drivers with no accidents or violations right now"
+                if rd.get("clean_record") is False else "Please answer")
         dob = _parse_date(d["date_of_birth"])
         if not dob:
             c.errors[f"{p}.date_of_birth"] = "Enter a date of birth"
@@ -196,6 +205,8 @@ def normalize(raw, today=None):
             age = today.year - dob.year - ((today.month, today.day) < (dob.month, dob.day))
             if not 15 <= age <= 110:
                 c.errors[f"{p}.date_of_birth"] = "Driver must be 15 or older"
+            elif d["years_licensed"] is not None and d["years_licensed"] > age - 15:
+                c.errors[f"{p}.years_licensed"] = "That's more years than this driver's age allows"
         drivers.append(d)
 
     # What the license scan found, so carriers/reviewers know which fields
@@ -232,7 +243,7 @@ def normalize(raw, today=None):
                                     US_STATES, required=False),
             "ownership": c.choice(f"{p}.ownership", _s(rv.get("ownership")), OWNERSHIP),
             "primary_use": c.choice(f"{p}.primary_use", _s(rv.get("primary_use")), USES),
-            "annual_miles": c.int_range(f"{p}.annual_miles", rv.get("annual_miles"), 0, 100000),
+            "annual_miles": ASSUMED_ANNUAL_MILES,
         }
         # GUESS: VIN is optional now (we may decode it from the plate later),
         # but if given it must look like a real 17-character VIN.

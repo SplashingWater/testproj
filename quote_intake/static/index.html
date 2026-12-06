@@ -123,7 +123,12 @@ nav.footer .back{flex:0 0 96px}
 <section class="step" data-step="address" data-title="Address">
   <h2>Where are the cars kept?</h2>
   <p class="lead">Usually your home address. We're quoting cars kept in California for now.</p>
-  <div class="card">
+  <div class="card hidden" id="garageConfirm">
+    <div class="field"><span class="lbl">Are the cars kept at the address on your license?</span>
+      <p id="licAddr" style="margin:6px 0 12px"></p>
+      <div class="seg" data-radio="address.garaging_same_as_license" data-opts="yes:Yes|no:No, somewhere else"></div><div class="err"></div></div>
+  </div>
+  <div class="card" id="addrCard">
     <div class="field"><label class="lbl" for="a_street">Street address</label>
       <input type="text" id="a_street" name="address.street" autocomplete="address-line1"><div class="err"></div></div>
     <div class="field"><label class="lbl" for="a_unit">Apt / unit <span class="hint">(optional)</span></label>
@@ -294,15 +299,10 @@ nav.footer .back{flex:0 0 96px}
       <select data-f="marital_status"><option value="">Choose…</option><option value="single">Single</option>
         <option value="married">Married</option><option value="domestic_partner">Domestic partner</option>
         <option value="divorced">Divorced</option><option value="separated">Separated</option><option value="widowed">Widowed</option></select><div class="err"></div></div>
-    <div class="field"><label class="lbl">Age when first licensed</label>
-      <input type="number" data-f="age_first_licensed" inputmode="numeric" min="14" max="99" placeholder="e.g. 16"><div class="err"></div></div>
-    <div class="row">
-      <div class="field"><label class="lbl">At-fault accidents <span class="hint">(3 yrs)</span></label>
-        <select data-f="accidents_3yr"><option>0</option><option>1</option><option>2</option><option value="3">3+</option></select><div class="err"></div></div>
-      <div class="field"><label class="lbl">Tickets <span class="hint">(3 yrs)</span></label>
-        <select data-f="violations_3yr"><option>0</option><option>1</option><option>2</option><option value="3">3+</option></select><div class="err"></div></div>
-    </div>
-    <div class="field"><label class="check"><input type="checkbox" data-f="dui_10yr"> DUI in the last 10 years</label></div>
+    <div class="field"><label class="lbl">Years licensed to drive</label>
+      <input type="number" data-f="years_licensed" inputmode="numeric" min="0" max="80" placeholder="e.g. 10"><div class="err"></div></div>
+    <div class="field"><label class="lbl">Any accidents, tickets or DUIs in the last 3 years?</label>
+      <select data-f="clean_record"><option value="">Choose…</option><option value="true">No, none</option><option value="false">Yes</option></select><div class="err"></div></div>
   </div>
 </template>
 
@@ -332,9 +332,7 @@ nav.footer .back{flex:0 0 96px}
       <select data-f="primary_use"><option value="">Choose…</option><option value="commute">Commuting to work or school</option>
         <option value="pleasure">Personal errands</option><option value="business">Business</option>
         <option value="rideshare">Rideshare or delivery</option></select><div class="err"></div></div>
-    <div class="field"><label class="lbl">Miles per year</label>
-      <input type="number" data-f="annual_miles" inputmode="numeric" min="0" max="100000" step="500" placeholder="e.g. 10000"><div class="err"></div>
-      <div class="hint" style="font-size:13px;margin-top:4px">A good estimate is fine. In California, miles driven is one of the biggest price factors.</div></div>
+    <p class="hint" style="font-size:14px">We quote every car at 10,000 miles a year.</p>
   </div>
 </template>
 <datalist id="makes"><option>Toyota<option>Honda<option>Ford<option>Chevrolet<option>Nissan<option>Hyundai<option>Kia
@@ -352,8 +350,8 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 // Kept in sessionStorage (cleared when the tab closes) so a reload doesn't
 // lose answers. Photos stay in memory only.
 const blankDriver = () => ({first_name:"",last_name:"",date_of_birth:"",marital_status:"",relationship:"",
-  license_number:"",license_state:"CA",age_first_licensed:"",accidents_3yr:"0",violations_3yr:"0",dui_10yr:false,_scanned:false});
-const blankVehicle = () => ({year:"",make:"",model:"",vin:"",plate_number:"",plate_state:"",ownership:"",primary_use:"",annual_miles:""});
+  license_number:"",license_state:"CA",years_licensed:"",clean_record:null,_scanned:false});
+const blankVehicle = () => ({year:"",make:"",model:"",vin:"",plate_number:"",plate_state:"",ownership:"",primary_use:""});
 const defaultEff = () => { const d = new Date(); d.setDate(d.getDate() + 1); return iso(d); };
 function iso(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
 
@@ -364,7 +362,7 @@ let S = JSON.parse(sessionStorage.getItem("quoteIntake") || "null") || {
   prior_insurance: {currently_insured:null,carrier:"",years_with_carrier:"",bodily_injury_limits:"",expiration_date:"",lapse_reason:""},
   coverage: {package:"",bodily_injury:"100/300",property_damage:"100",uninsured_motorist:"match_bi",medical_payments:"5000",
     comprehensive_deductible:"500",collision_deductible:"500",rental:true,roadside:true,effective_date:defaultEff()},
-  consent: false, _addrFromLicense: false,
+  consent: false, _addrFromLicense: false, _licenseAddr: null,
 };
 const photos = {};   // "license_front_0" -> Blob
 const save = () => sessionStorage.setItem("quoteIntake", JSON.stringify(S));
@@ -392,19 +390,36 @@ function bindStatic(){
   $$("#form [name]").forEach(el => {
     const path = el.name; let v = get(path);
     if (el.type === "radio") {
-      if (path === "prior_insurance.currently_insured") el.checked = v === (el.value === "yes");
+      if (BOOL_RADIOS.includes(path)) el.checked = v === (el.value === "yes");
       else el.checked = v === el.value;
     } else if (el.type === "checkbox") el.checked = !!v;
     else el.value = v ?? "";
   });
-  togglePrior(); toggleCustom();
+  togglePrior(); toggleCustom(); toggleGarage();
+}
+const BOOL_RADIOS = ["prior_insurance.currently_insured", "address.garaging_same_as_license"];
+// Agency rule: garaging defaults to the main driver's license address and
+// the user confirms it. Without a license address they just type it.
+function toggleGarage(){
+  const la = S._licenseAddr, same = S.address.garaging_same_as_license;
+  $("#garageConfirm").classList.toggle("hidden", !la);
+  if (la) $("#licAddr").textContent = `${la.street}, ${la.city}, ${la.state} ${la.zip}`;
+  ["address.street","address.unit","address.city","address.state","address.zip"].forEach(n =>
+    $(`[name="${n}"]`).closest(".field").classList.toggle("hidden", !!la && same !== false));
+  $$("#addrCard .row").forEach(r => r.classList.toggle("hidden", !!la && same !== false));
 }
 $("#form").addEventListener("input", e => {
   const el = e.target; if (!el.name) return;
   let v = el.type === "checkbox" ? el.checked : el.value;
   if (el.type === "radio") { if (!el.checked) return;
-    if (el.name === "prior_insurance.currently_insured") v = el.value === "yes"; }
+    if (BOOL_RADIOS.includes(el.name)) v = el.value === "yes"; }
   set(el.name, v); clearErr(el);
+  if (el.name === "address.garaging_same_as_license") {
+    const la = S._licenseAddr;
+    Object.assign(S.address, v && la ? {street: la.street, unit: "", city: la.city, state: "CA", zip: la.zip}
+                                     : {street: "", unit: "", city: "", state: "CA", zip: ""});
+    save(); bindStatic(); return;
+  }
   if (el.name.startsWith("address.")) S._addrFromLicense = false;
   if (el.name === "prior_insurance.currently_insured") togglePrior();
   if (el.name === "coverage.package") toggleCustom();
@@ -431,11 +446,15 @@ function renderList(kind){
     $$("select[data-states]", card).forEach(fillStates);
     $$("[data-f]", card).forEach(el => {
       const f = el.dataset.f;
-      if (el.type === "checkbox") el.checked = !!item[f]; else el.value = item[f] ?? "";
+      if (f === "clean_record") el.value = item[f] == null ? "" : String(item[f]);
+      else if (el.type === "checkbox") el.checked = !!item[f]; else el.value = item[f] ?? "";
       el.id = `${kind}_${i}_${f}`; const lbl = el.closest(".field")?.querySelector("label.lbl"); if (lbl) lbl.htmlFor = el.id;
       el.addEventListener("input", () => {
-        let v = el.type === "checkbox" ? el.checked : el.value; if (["license_number","plate_number","vin"].includes(f)) { v = v.toUpperCase(); el.value = v; }
+        let v = el.type === "checkbox" ? el.checked : el.value;
+        if (f === "clean_record") v = v === "" ? null : v === "true";
+        if (["license_number","plate_number","vin"].includes(f)) { v = v.toUpperCase(); el.value = v; }
         item[f] = v; save(); clearErr(el); el.closest(".field").classList.remove("prefilled");
+        if (f === "clean_record" && v === false) showErrors({[`drivers.${i}.clean_record`]: NOT_CLEAN});
       });
     });
     $$("[data-photo]", card).forEach(ph => setupPhoto(ph, kind, i));
@@ -443,6 +462,8 @@ function renderList(kind){
   });
   $(kind === "drivers" ? "#addDriver" : "#addVehicle").classList.toggle("hidden", list.length >= MAX);
 }
+// Agency rule: clean-record drivers only. Say so right away, kindly.
+const NOT_CLEAN = "Sorry, we can only quote drivers with no accidents, tickets or DUIs in the last 3 years right now.";
 function removeItem(kind, i){
   S[kind].splice(i, 1);
   // Re-key photos so indexes stay aligned with the list.
@@ -526,9 +547,11 @@ async function scanLicense(i, side, barcode){
   });
   d._scanned = res.source; d._license_expires = f.license_expires || ""; d._license_issued = f.license_issued || "";
   // Main driver's license address is a good first guess for garaging address.
-  if (i === 0 && f.address && f.address.street && (!S.address.street || S._addrFromLicense)) {
-    Object.assign(S.address, {street: f.address.street, city: f.address.city, zip: f.address.zip});
-    S._addrFromLicense = true; bindStatic();
+  if (i === 0 && f.address && f.address.zip) {
+    S._licenseAddr = f.address;
+    Object.assign(S.address, {street: f.address.street, unit: "", city: f.address.city, state: "CA",
+                              zip: f.address.zip, garaging_same_as_license: null});
+    bindStatic();
   }
   save();
   const notes = [`<div class="notice ok">Filled in from the ${res.source === "barcode" ? "barcode" : "photo"}. Check the highlighted fields.</div>`]
@@ -565,15 +588,20 @@ function req(errs, path, v, msg = "Required"){ if (v === "" || v == null) errs[p
 function validateStep(step){
   const e = {};
   if (step === "drivers") S.drivers.forEach((d, i) => {
-    ["first_name","last_name","date_of_birth","license_number","license_state","marital_status","age_first_licensed"].forEach(k => req(e, `drivers.${i}.${k}`, d[k]));
+    ["first_name","last_name","date_of_birth","license_number","license_state","marital_status","years_licensed"].forEach(k => req(e, `drivers.${i}.${k}`, d[k]));
+    if (d.clean_record == null) e[`drivers.${i}.clean_record`] = "Please answer";
+    else if (d.clean_record === false) e[`drivers.${i}.clean_record`] = NOT_CLEAN;
     if (i > 0) req(e, `drivers.${i}.relationship`, d.relationship);
     if (d.license_state === "CA" && d.license_number && !/^[A-Z]\d{7}$/.test(d.license_number)) e[`drivers.${i}.license_number`] = "CA license numbers are 1 letter and 7 digits";
   });
   if (step === "vehicles") S.vehicles.forEach((v, i) => {
-    ["year","make","model","ownership","primary_use","annual_miles"].forEach(k => req(e, `vehicles.${i}.${k}`, v[k]));
+    ["year","make","model","ownership","primary_use"].forEach(k => req(e, `vehicles.${i}.${k}`, v[k]));
     if (!v.vin && !v.plate_number) e[`vehicles.${i}.plate_number`] = "Enter the plate or the VIN";
   });
   if (step === "address") {
+    const same = S.address.garaging_same_as_license, la = S._licenseAddr;
+    if (la && same == null) e["address.garaging_same_as_license"] = "Please confirm";
+    else if (la && same && la.state !== "CA") e["address.garaging_same_as_license"] = "Your license address is outside California. Choose No and enter where the cars are kept.";
     ["street","city","state","zip","own_or_rent"].forEach(k => req(e, `address.${k}`, S.address[k]));
     if (S.address.zip && !/^9[0-6]\d{3}(-\d{4})?$/.test(S.address.zip)) e["address.zip"] = "Enter a California ZIP";
     req(e, "contact.email", S.contact.email);
@@ -608,11 +636,11 @@ function renderReview(){
     const ph = ["license_front","license_back"].filter(k => photos[`${k}_${i}`]).length;
     h += card(i === 0 ? "You" : `Driver ${i + 1}`, "drivers", dl([["Name", `${d.first_name} ${d.last_name}`], ["Born", d.date_of_birth],
       ["License", `${d.license_number} (${d.license_state})`], ["Marital status", d.marital_status], i ? ["Relationship", d.relationship] : ["", ""],
-      ["First licensed at", d.age_first_licensed], ["Accidents / tickets (3 yrs)", `${d.accidents_3yr} / ${d.violations_3yr}`], ["DUI (10 yrs)", d.dui_10yr ? "Yes" : "No"], ["License photos", `${ph} of 2`]]));
+      ["Years licensed", d.years_licensed], ["Accidents, tickets, DUIs (3 yrs)", d.clean_record ? "None" : "Yes"], ["License photos", `${ph} of 2`]]));
   });
   S.vehicles.forEach((v, i) => h += card(`Car ${i + 1}`, "vehicles", dl([["Car", `${v.year} ${v.make} ${v.model}`],
     ["Plate", v.plate_number ? `${v.plate_number} ${v.plate_state}` : ""], ["VIN", v.vin], ["Ownership", L(v.ownership)],
-    ["Use", L(v.primary_use)], ["Miles / year", v.annual_miles ? Number(v.annual_miles).toLocaleString() : ""],
+    ["Use", L(v.primary_use)], ["Miles / year", "10,000"],
     ["Plate photo", photos[`plate_${i}`] ? "Yes" : "No"]])));
   h += card("Address & contact", "address", dl([["Address", `${a.street}${a.unit ? ", " + a.unit : ""}, ${a.city}, ${a.state} ${a.zip}`],
     ["Home", L(a.own_or_rent)], ["Email", S.contact.email], ["Phone", S.contact.phone]]));

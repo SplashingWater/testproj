@@ -29,10 +29,10 @@ def valid(**over):
                     "zip": "95822", "own_or_rent": "own", "years_at_address": "3"},
         "drivers": [{"first_name": "Pat", "last_name": "Lee", "date_of_birth": "1990-06-20",
                      "marital_status": "married", "license_number": "d123 4562",
-                     "license_state": "CA", "age_first_licensed": "16"}],
+                     "license_state": "CA", "years_licensed": "15", "clean_record": True}],
         "vehicles": [{"year": "2021", "make": "Toyota", "model": "Camry",
                       "plate_number": "8abc123", "plate_state": "CA", "ownership": "own",
-                      "primary_use": "commute", "annual_miles": "10000"}],
+                      "primary_use": "commute"}],
         "prior_insurance": {"currently_insured": True, "carrier": "GEICO",
                             "years_with_carrier": "4", "bodily_injury_limits": "50/100"},
         "coverage": {"package": "standard",
@@ -102,6 +102,19 @@ class SchemaTests(unittest.TestCase):
         self.assertEqual((out["coverage"]["bodily_injury"], out["coverage"]["property_damage"]),
                          ("30/60", "15"))
         self.assertNotIn("gender", out["drivers"][0])
+
+    def test_clean_record_and_assumed_miles(self):
+        out = schema.normalize(valid(), today=TODAY)
+        self.assertEqual(out["vehicles"][0]["annual_miles"], 10000)
+        self.assertTrue(out["drivers"][0]["clean_record"])
+        d = dict(valid()["drivers"][0], clean_record=False)
+        with self.assertRaises(schema.ValidationError) as cm:
+            schema.normalize(valid(drivers=[d]), today=TODAY)
+        self.assertIn("no accidents", cm.exception.errors["drivers.0.clean_record"])
+        d = dict(valid()["drivers"][0], years_licensed="30")  # born 1990
+        with self.assertRaises(schema.ValidationError) as cm:
+            schema.normalize(valid(drivers=[d]), today=TODAY)
+        self.assertIn("drivers.0.years_licensed", cm.exception.errors)
 
     def test_effective_date_window(self):
         with self.assertRaises(schema.ValidationError) as cm:
