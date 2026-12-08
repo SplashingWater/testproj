@@ -1,0 +1,147 @@
+"""Saves each quote request as one folder: record.json plus its photos.
+
+    <data_dir>/<request_id>/record.json
+    <data_dir>/<request_id>/license_front_0.jpg
+    <data_dir>/<request_id>/plate_0.jpg
+
+Driver license photos are sensitive personal data. The default data folder is
+in the user's home directory, outside the repo, and files are created
+owner-read/write only.
+"""
+
+import json
+import os
+import re
+import secrets
+import tempfile
+import threading
+from datetime import datetime, timezone
+
+DEFAULT_DATA_DIR = os.path.expanduser("~/.quote_intake/requests")
+
+MAX_PHOTO_BYTES = 10 * 1024 * 1024
+
+# Photo slots the form can send. Index is the driver/vehicle position.
+PHOTO_FIELD_RE = re.compile(r"^(license_front|license_back|plate)_(\d)$")
+
+_SIGNATURES = [
+    (b"\xff\xd8\xff", "jpg", "image/jpeg"),
+    (b"\x89PNG\r\n\x1a\n", "png", "image/png"),
+]
+
+
+def sniff_image(data):
+    """Return (extension, mime) for JPEG/PNG/WebP/HEIC bytes, else None."""
+    for sig, ext, mime in _SIGNATURES:
+        if data.startswith(sig):
+            return ext, mime
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "webp", "image/webp"
+    if data[4:8] == b"ftyp" and data[8:12] in (b"heic", b"heix", b"mif1", b"msf1", b"hevc"):
+        return "heic", "image/heic"
+    return None
+
+
+class PhotoError(Exception):
+    pass
+
+
+class QuoteStore:
+    def __init__(self, data_dir=None):
+        self.data_dir = data_dir or os.environ.get("QUOTE_DATA_DIR") or DEFAULT_DATA_DIR
+        os.makedirs(self.data_dir, mode=0o700, exist_ok=True)
+        self._lock = threading.Lock()
+
+    def _path(self, request_id, *parts):
+        if not re.fullmatch(r"qr_[0-9a-f]{16}", request_id or ""):
+            raise KeyError(request_id)
+        return os.path.join(self.data_dir, request_id, *parts)
+
+    def create(self, record, photos):
+        """Save a cleaned record and its photos; return the stored record.
+
+        photos: {field_name: bytes}, field_name like "license_front_0".
+        """
+        checked = []
+        for field, data in photos.items():
+            m = PHOTO_FIELD_RE.match(field)
+            if not m:
+                raise PhotoError(f"Unknown photo field {field}")
+            kind, idx = m.group(1), int(m.group(2))
+            owners = record["drivers"] if kind.startswith("license") else record["vehicles"]
+            if idx >= len(owners):
+                raise PhotoError(f"{field} has no matching "
+                                 f"{'driver' if kind.startswith('license') else 'vehicle'}")
+            if len(data) > MAX_PHOTO_BYTES:
+                raise PhotoError(f"{field} is larger than 10 MB")
+            kind_mime = sniff_image(data)
+            if not kind_mime:
+                raise PhotoError(f"{field} is not a JPEG, PNG, WebP or HEIC image")
+            checked.append((field, kind, idx, data, *kind_mime))
+
+        request_id = "qr_" + secrets.token_hex(8)
+        folder = self._path(request_id)
+        with self._lock:
+            os.makedirs(folder, mode=0o700)
+            photo_meta = []
+            for field, kind, idx, data, ext, mime in checked:
+                name = f"{field}.{ext}"
+                self._write(os.path.join(folder, name), data)
+                meta = {"file": name, "kind": kind, "mime": mime, "bytes": len(data)}
+                photo_meta.append(meta)
+                if kind == "plate":
+                    record["vehicles"][idx]["plate_photo"] = name
+                else:
+                    record["drivers"][idx][f"{kind}_photo"] = name
+
+            stored = {
+                "id": request_id,
+                "status": "submitted",
+                "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                **record,
+                "photos": photo_meta,
+            }
+            self._write(os.path.join(folder, "record.json"),
+                        json.dumps(stored, indent=2).encode())
+        return stored
+
+    def get(self, request_id):
+        try:
+            with open(self._path(request_id, "record.json"), "rb") as f:
+                return json.load(f)
+        except FileNotFoundError:
+            raise KeyError(request_id)
+
+    def photo_path(self, request_id, name):
+        if not re.fullmatch(r"(license_front|license_back|plate)_\d\.(jpg|png|webp|heic)", name):
+            raise KeyError(name)
+        path = self._path(request_id, name)
+        if not os.path.isfile(path):
+            raise KeyError(name)
+        return path
+
+    def list(self):
+        out = []
+        for name in sorted(os.listdir(self.data_dir)):
+            try:
+                r = self.get(name)
+            except (KeyError, ValueError):
+                continue
+            out.append({"id": r["id"], "created_at": r["created_at"], "status": r["status"],
+                        "drivers": len(r["drivers"]), "vehicles": len(r["vehicles"]),
+                        "state": r["address"]["state"]})
+        out.sort(key=lambda r: r["created_at"], reverse=True)
+        return out
+
+    @staticmethod
+    def _write(path, data):
+        fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path))
+        try:
+            with os.fdopen(fd, "wb") as f:
+                f.write(data)
+            os.chmod(tmp, 0o600)
+            os.replace(tmp, path)
+        except BaseException:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
+            raise

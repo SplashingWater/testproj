@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0B5FFF">
+<title>Get a car insurance quote</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--blue:#0B5FFF;--blue-l:#E8F0FF;--green:#1E8E3E;--red:#D93025;--amber:#B26A00;
+  --bg:#F5F6F8;--card:#fff;--border:#DADCE0;--text:#1F2328;--sub:#5F6368;--r:14px;
+  --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+html{-webkit-text-size-adjust:100%}
+body{font-family:var(--font);background:var(--bg);color:var(--text);font-size:16px;line-height:1.4;
+  padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--border);
+  padding:12px 16px 10px}
+header h1{font-size:17px;font-weight:600}
+.progress{display:flex;gap:4px;margin-top:8px}
+.progress span{flex:1;height:4px;border-radius:2px;background:var(--border)}
+.progress span.on{background:var(--blue)}
+.step-label{font-size:13px;color:var(--sub);margin-top:6px}
+main{max-width:560px;margin:0 auto;padding:16px}
+section.step{display:none}
+section.step.active{display:block}
+h2{font-size:22px;margin:4px 0 4px}
+.lead{color:var(--sub);margin-bottom:16px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:16px;margin-bottom:14px}
+.card h3{font-size:17px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center}
+.field{margin-bottom:14px}
+.field:last-child{margin-bottom:0}
+label.lbl{display:block;font-size:14px;font-weight:600;margin-bottom:6px}
+.hint{font-weight:400;color:var(--sub)}
+input[type=text],input[type=email],input[type=tel],input[type=date],input[type=number],select{
+  width:100%;font:inherit;font-size:16px;padding:12px;border:1px solid var(--border);border-radius:10px;
+  background:#fff;color:var(--text);min-height:48px;appearance:none;-webkit-appearance:none}
+select{background-image:linear-gradient(45deg,transparent 50%,var(--sub) 50%),linear-gradient(135deg,var(--sub) 50%,transparent 50%);
+  background-position:calc(100% - 18px) 21px,calc(100% - 13px) 21px;background-size:5px 5px;background-repeat:no-repeat;padding-right:32px}
+input:focus,select:focus{outline:2px solid var(--blue);outline-offset:-1px;border-color:var(--blue)}
+.row{display:flex;gap:10px}.row>*{flex:1;min-width:0}
+.err{color:var(--red);font-size:13px;margin-top:4px;display:none}
+.field.invalid input,.field.invalid select{border-color:var(--red)}
+.field.invalid .err{display:block}
+.prefilled input,.prefilled select{background:#FFFBEA}
+.seg{display:flex;flex-wrap:wrap;gap:8px}
+.seg label{flex:1 1 auto;min-width:88px;text-align:center;padding:12px 10px;border:1px solid var(--border);border-radius:10px;
+  background:#fff;font-size:15px;cursor:pointer;min-height:48px;display:flex;align-items:center;justify-content:center}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg input:checked+span{color:var(--blue);font-weight:600}
+.seg label:has(input:checked){border-color:var(--blue);background:var(--blue-l)}
+.seg input:focus-visible+span{outline:2px solid var(--blue);outline-offset:4px}
+.btn{font:inherit;font-size:16px;font-weight:600;border:0;border-radius:12px;padding:14px 18px;min-height:50px;cursor:pointer}
+.btn-primary{background:var(--blue);color:#fff}
+.btn-primary:disabled{opacity:.5}
+.btn-secondary{background:#fff;color:var(--blue);border:1px solid var(--border)}
+.btn-link{background:none;color:var(--blue);padding:8px 0;min-height:0;font-weight:500}
+.btn-remove{background:none;border:0;color:var(--red);font:inherit;font-size:14px;cursor:pointer;padding:6px}
+.btn-add{width:100%;border:1.5px dashed var(--blue);background:var(--blue-l);color:var(--blue)}
+nav.footer{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--border);
+  padding:12px 16px calc(12px + env(safe-area-inset-bottom));display:flex;gap:10px;z-index:5}
+nav.footer .btn{flex:1}
+nav.footer .back{flex:0 0 96px}
+.photo-row{display:flex;gap:10px}
+.photo{flex:1;position:relative;border:1.5px dashed var(--border);border-radius:12px;min-height:120px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:10px;
+  background:#FAFAFB;cursor:pointer;overflow:hidden;font-size:14px;color:var(--sub)}
+.photo strong{color:var(--text);font-size:15px;margin-top:4px}
+.photo input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.photo.has-img{border-style:solid;border-color:var(--green)}
+.photo .tag{position:absolute;left:6px;bottom:6px;background:rgba(0,0,0,.65);color:#fff;font-size:12px;
+  padding:2px 8px;border-radius:8px;z-index:1}
+.photo svg{width:30px;height:30px;stroke:var(--blue)}
+.notice{border-radius:10px;padding:10px 12px;font-size:14px;margin:12px 0 0}
+.notice.ok{background:#E6F4EA;color:#0D652D}
+.notice.warn{background:#FEF7E0;color:#7A4F01}
+.notice.busy{background:var(--blue-l);color:#0842A0}
+.notice.bad{background:#FCE8E6;color:#A50E0E}
+.pkg{display:block;border:1.5px solid var(--border);border-radius:12px;padding:14px;margin-bottom:10px;background:#fff;cursor:pointer}
+.pkg:has(input:checked){border-color:var(--blue);background:var(--blue-l)}
+.pkg input{margin-right:8px;accent-color:var(--blue);width:18px;height:18px;vertical-align:-3px}
+.pkg .t{font-weight:600}
+.pkg .d{color:var(--sub);font-size:14px;margin-top:4px;padding-left:26px}
+.check{display:flex;gap:10px;align-items:flex-start;font-size:15px}
+.check input{width:22px;height:22px;flex:0 0 22px;accent-color:var(--blue);margin-top:1px}
+.review dl{display:grid;grid-template-columns:40% 60%;gap:6px 8px;font-size:14px}
+.review dt{color:var(--sub)}
+.review dd{word-break:break-word}
+.review h3 button{font-size:14px}
+.done{text-align:center;padding:40px 8px}
+.done .big{font-size:52px}
+.hidden{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Car insurance quote</h1>
+  <div class="progress" id="progress" aria-hidden="true"></div>
+  <div class="step-label" id="stepLabel"></div>
+</header>
+
+<main>
+<form id="form" novalidate autocomplete="on">
+
+<!-- 1. Drivers -->
+<section class="step" data-step="drivers" data-title="Drivers">
+  <h2>Who will drive?</h2>
+  <p class="lead">Take a photo of each driver's license. We'll fill in the details for you to check.</p>
+  <div id="drivers"></div>
+  <button type="button" class="btn btn-add" id="addDriver">+ Add another driver</button>
+</section>
+
+<!-- 2. Vehicles -->
+<section class="step" data-step="vehicles" data-title="Vehicles">
+  <h2>Which cars?</h2>
+  <p class="lead">A photo of the license plate helps us find the exact car. A VIN works too.</p>
+  <div id="vehicles"></div>
+  <button type="button" class="btn btn-add" id="addVehicle">+ Add another car</button>
+</section>
+
+<!-- 3. Address + contact -->
+<section class="step" data-step="address" data-title="Address">
+  <h2>Where are the cars kept?</h2>
+  <p class="lead">Usually your home address. We're quoting cars kept in California for now.</p>
+  <div class="card hidden" id="garageConfirm">
+    <div class="field"><span class="lbl">Are the cars kept at the address on your license?</span>
+      <p id="licAddr" style="margin:6px 0 12px"></p>
+      <div class="seg" data-radio="address.garaging_same_as_license" data-opts="yes:Yes|no:No, somewhere else"></div><div class="err"></div></div>
+  </div>
+  <div class="card" id="addrCard">
+    <div class="field"><label class="lbl" for="a_street">Street address</label>
+      <input type="text" id="a_street" name="address.street" autocomplete="address-line1"><div class="err"></div></div>
+    <div class="field"><label class="lbl" for="a_unit">Apt / unit <span class="hint">(optional)</span></label>
+      <input type="text" id="a_unit" name="address.unit" autocomplete="address-line2"></div>
+    <div class="field"><label class="lbl" for="a_city">City</label>
+      <input type="text" id="a_city" name="address.city" autocomplete="address-level2"><div class="err"></div></div>
+    <div class="row">
+      <div class="field"><label class="lbl" for="a_state">State</label>
+        <select id="a_state" name="address.state" autocomplete="address-level1"><option value="CA">CA</option></select><div class="err"></div></div>
+      <div class="field"><label class="lbl" for="a_zip">ZIP</label>
+        <input type="text" id="a_zip" name="address.zip" inputmode="numeric" autocomplete="postal-code" maxlength="10"><div class="err"></div></div>
+    </div>
+    <div class="field"><span class="lbl">Do you own or rent your home?</span>
+      <div class="seg" data-radio="address.own_or_rent" data-opts="own:Own|rent:Rent|other:Other"></div><div class="err"></div></div>
+    <div class="field"><label class="lbl" for="a_years">Years at this address <span class="hint">(optional)</span></label>
+      <input type="number" id="a_years" name="address.years_at_address" inputmode="numeric" min="0" max="99"><div class="err"></div></div>
+  </div>
+  <div class="card">
+    <h3>How should we reach you?</h3>
+    <div class="field"><label class="lbl" for="c_email">Email</label>
+      <input type="email" id="c_email" name="contact.email" autocomplete="email" inputmode="email"><div class="err"></div></div>
+    <div class="field"><label class="lbl" for="c_phone">Mobile phone</label>
+      <input type="tel" id="c_phone" name="contact.phone" autocomplete="tel" inputmode="tel"><div class="err"></div></div>
+  </div>
+</section>
+
+<!-- 4. Prior insurance -->
+<section class="step" data-step="prior" data-title="Current insurance">
+  <h2>Do you have car insurance now?</h2>
+  <p class="lead">Carriers ask about this when they write the policy.</p>
+  <div class="card">
+    <div class="field">
+      <div class="seg" data-radio="prior_insurance.currently_insured" data-opts="yes:Yes|no:No"></div><div class="err"></div></div>
+    <div id="priorYes" class="hidden">
+      <div class="field"><label class="lbl" for="p_carrier">Current company</label>
+        <input type="text" id="p_carrier" name="prior_insurance.carrier" list="carriers"><div class="err"></div>
+        <datalist id="carriers"><option>State Farm<option>GEICO<option>Progressive<option>Allstate<option>USAA
+          <option>Liberty Mutual<option>Farmers<option>Nationwide<option>Travelers<option>American Family</datalist></div>
+      <div class="field"><label class="lbl" for="p_years">Years with them</label>
+        <input type="number" id="p_years" name="prior_insurance.years_with_carrier" inputmode="numeric" min="0" max="60"><div class="err"></div></div>
+      <div class="field"><label class="lbl" for="p_bi">Your current liability limits <span class="hint">(on your ID card or policy)</span></label>
+        <select id="p_bi" name="prior_insurance.bodily_injury_limits">
+          <option value="">Choose…</option><option value="unknown">I'm not sure</option>
+          <option value="15/30">$15k / $30k (old CA minimum)</option><option value="25/50">$25k / $50k</option>
+          <option value="30/60">$30k / $60k (CA minimum)</option><option value="50/100">$50k / $100k</option><option value="100/300">$100k / $300k</option>
+          <option value="250/500">$250k / $500k</option><option value="500/500">$500k / $500k</option>
+        </select><div class="err"></div></div>
+      <div class="field"><label class="lbl" for="p_exp">Policy ends on <span class="hint">(optional)</span></label>
+        <input type="date" id="p_exp" name="prior_insurance.expiration_date"><div class="err"></div></div>
+    </div>
+    <div id="priorNo" class="hidden">
+      <div class="field"><label class="lbl" for="p_lapse">Why not? <span class="hint">(optional)</span></label>
+        <select id="p_lapse" name="prior_insurance.lapse_reason">
+          <option value="">Choose…</option><option value="new_driver">New driver</option>
+          <option value="no_car">Didn't own a car</option><option value="military">Military deployment</option>
+          <option value="lapsed">My policy lapsed</option><option value="other">Other</option>
+        </select></div>
+    </div>
+  </div>
+</section>
+
+<!-- 5. Coverage -->
+<section class="step" data-step="coverage" data-title="Coverage">
+  <h2>How much coverage?</h2>
+  <p class="lead">You can change this later when you compare quotes.</p>
+  <div class="field" id="pkgField">
+    <label class="pkg"><input type="radio" name="coverage.package" value="state_minimum"><span class="t">California minimum</span>
+      <div class="d">Lowest price. Only covers damage you cause to others: $30k/$60k injury, $15k property. Nothing for your own car.</div></label>
+    <label class="pkg"><input type="radio" name="coverage.package" value="standard"><span class="t">Standard</span> <span class="hint">· most popular</span>
+      <div class="d">$100k/$300k injury, $100k property, uninsured drivers, $500 deductibles, rental and roadside.</div></label>
+    <label class="pkg"><input type="radio" name="coverage.package" value="premium"><span class="t">Premium</span>
+      <div class="d">$250k/$500k injury, $250k property, $250 comprehensive deductible, rental and roadside.</div></label>
+    <label class="pkg"><input type="radio" name="coverage.package" value="custom"><span class="t">Let me choose</span>
+      <div class="d">Pick each limit and deductible yourself.</div></label>
+    <div class="err"></div>
+  </div>
+  <div class="card hidden" id="customCov">
+    <div class="field"><label class="lbl" for="cv_bi">Injury liability (per person / per accident)</label>
+      <select id="cv_bi" name="coverage.bodily_injury"><option value="30/60">$30k / $60k (CA minimum)</option>
+        <option value="50/100">$50k / $100k</option>
+        <option value="100/300" selected>$100k / $300k</option><option value="250/500">$250k / $500k</option>
+        <option value="500/500">$500k / $500k</option></select><div class="err"></div></div>
+    <div class="field"><label class="lbl" for="cv_pd">Property damage liability</label>
+      <select id="cv_pd" name="coverage.property_damage"><option value="15">$15k (CA minimum)</option>
+        <option value="25">$25k</option><option value="50">$50k</option><option value="100" selected>$100k</option>
+        <option value="250">$250k</option></select><div class="err"></div></div>
+    <div class="field"><label class="lbl" for="cv_um">Uninsured / underinsured drivers</label>
+      <select id="cv_um" name="coverage.uninsured_motorist"><option value="none">None</option>
+        <option value="match_bi" selected>Same as injury liability</option><option value="30/60">$30k / $60k</option>
+        <option value="50/100">$50k / $100k</option><option value="100/300">$100k / $300k</option></select><div class="err"></div></div>
+    <div class="field"><label class="lbl" for="cv_med">Medical payments</label>
+      <select id="cv_med" name="coverage.medical_payments"><option value="none">None</option>
+        <option value="1000">$1,000</option><option value="2500">$2,500</option><option value="5000" selected>$5,000</option>
+        <option value="10000">$10,000</option></select><div class="err"></div></div>
+    <div class="row">
+      <div class="field"><label class="lbl" for="cv_comp">Comprehensive deductible</label>
+        <select id="cv_comp" name="coverage.comprehensive_deductible"><option value="none">No coverage</option>
+          <option value="250">$250</option><option value="500" selected>$500</option><option value="1000">$1,000</option>
+          <option value="2000">$2,000</option></select><div class="err"></div></div>
+      <div class="field"><label class="lbl" for="cv_coll">Collision deductible</label>
+        <select id="cv_coll" name="coverage.collision_deductible"><option value="none">No coverage</option>
+          <option value="250">$250</option><option value="500" selected>$500</option><option value="1000">$1,000</option>
+          <option value="2000">$2,000</option></select><div class="err"></div></div>
+    </div>
+    <div class="field"><label class="check"><input type="checkbox" name="coverage.rental" checked> Rental car while yours is repaired</label></div>
+    <div class="field"><label class="check"><input type="checkbox" name="coverage.roadside" checked> Roadside assistance</label></div>
+  </div>
+  <div class="card">
+    <div class="field"><label class="lbl" for="cv_eff">When should coverage start?</label>
+      <input type="date" id="cv_eff" name="coverage.effective_date"><div class="err"></div></div>
+  </div>
+</section>
+
+<!-- 6. Review -->
+<section class="step" data-step="review" data-title="Review">
+  <h2>Check your details</h2>
+  <p class="lead">Carriers price your quote from this. Tap Edit to fix anything.</p>
+  <div id="review" class="review"></div>
+  <div class="card">
+    <div class="field" id="consentField"><label class="check"><input type="checkbox" name="consent">
+      <span>I confirm this information is accurate, and I agree to have it, including license photos, sent to insurance companies to get quotes. They may check driving and claims records.</span></label>
+      <div class="err"></div></div>
+  </div>
+  <div id="submitMsg"></div>
+</section>
+
+<section class="step" data-step="done" data-title="Done">
+  <div class="done"><div class="big">✓</div><h2>Request received</h2>
+    <p class="lead" style="margin-top:8px">We're getting quotes from carriers now. Reference: <strong id="refId"></strong></p></div>
+</section>
+</form>
+</main>
+
+<p class="agency" style="text-align:center;font-size:12px;color:var(--sub);padding:8px 16px 0">{{AGENCY_LINE}}</p>
+<nav class="footer" id="footer">
+  <button type="button" class="btn btn-secondary back" id="backBtn">Back</button>
+  <button type="button" class="btn btn-primary" id="nextBtn">Continue</button>
+</nav>
+
+<template id="driverTpl">
+  <div class="card" data-driver>
+    <h3><span data-title>Driver</span><button type="button" class="btn-remove" data-remove>Remove</button></h3>
+    <div class="photo-row">
+      <label class="photo" data-photo="license_back"><input type="file" accept="image/*" capture="environment">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><path d="M3 5v14M6 5v14M9 5v14M13 5v14M16 5v14M20 5v14"/></svg>
+        <strong>Back of license</strong><span>barcode side</span></label>
+      <label class="photo" data-photo="license_front"><input type="file" accept="image/*" capture="environment">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="11" r="2"/><path d="M13 10h5M13 13h4M6 16h5"/></svg>
+        <strong>Front of license</strong><span>photo side</span></label>
+    </div>
+    <div data-scanmsg></div>
+    <div data-details>
+      <div class="row" style="margin-top:14px">
+        <div class="field"><label class="lbl">First name</label><input type="text" data-f="first_name" autocomplete="off"><div class="err"></div></div>
+        <div class="field"><label class="lbl">Last name</label><input type="text" data-f="last_name" autocomplete="off"><div class="err"></div></div>
+      </div>
+      <div class="field"><label class="lbl">Date of birth</label><input type="date" data-f="date_of_birth"><div class="err"></div></div>
+      <div class="row">
+        <div class="field" style="flex:1.4"><label class="lbl">License number</label><input type="text" data-f="license_number" autocapitalize="characters" autocomplete="off"><div class="err"></div></div>
+        <div class="field"><label class="lbl">State</label><select data-f="license_state" data-states></select><div class="err"></div></div>
+      </div>
+    </div>
+    <div class="field" data-relfield><label class="lbl">Relationship to you</label>
+      <select data-f="relationship"><option value="">Choose…</option><option value="spouse">Spouse / partner</option>
+        <option value="child">Child</option><option value="parent">Parent</option><option value="other_relative">Other relative</option>
+        <option value="other">Other</option></select><div class="err"></div></div>
+    <div class="field"><label class="lbl">Marital status</label>
+      <select data-f="marital_status"><option value="">Choose…</option><option value="single">Single</option>
+        <option value="married">Married</option><option value="domestic_partner">Domestic partner</option>
+        <option value="divorced">Divorced</option><option value="separated">Separated</option><option value="widowed">Widowed</option></select><div class="err"></div></div>
+    <div class="field"><label class="lbl">Years licensed to drive</label>
+      <input type="number" data-f="years_licensed" inputmode="numeric" min="0" max="80" placeholder="e.g. 10"><div class="err"></div></div>
+    <div class="field"><label class="lbl">Any accidents, tickets or DUIs in the last 3 years?</label>
+      <select data-f="clean_record"><option value="">Choose…</option><option value="true">No, none</option><option value="false">Yes</option></select><div class="err"></div></div>
+  </div>
+</template>
+
+<template id="vehicleTpl">
+  <div class="card" data-vehicle>
+    <h3><span data-title>Car</span><button type="button" class="btn-remove" data-remove>Remove</button></h3>
+    <div class="photo-row">
+      <label class="photo" data-photo="plate"><input type="file" accept="image/*" capture="environment">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><rect x="2" y="7" width="20" height="10" rx="2"/><path d="M6 12h3M11 12h3M16 12h2"/></svg>
+        <strong>License plate photo</strong><span>back of the car</span></label>
+    </div>
+    <div class="row" style="margin-top:14px">
+      <div class="field" style="flex:1.4"><label class="lbl">Plate number</label><input type="text" data-f="plate_number" autocapitalize="characters" autocomplete="off" maxlength="10"><div class="err"></div></div>
+      <div class="field"><label class="lbl">State</label><select data-f="plate_state" data-states data-optional></select><div class="err"></div></div>
+    </div>
+    <div class="field"><label class="lbl">VIN <span class="hint">(optional if you have the plate)</span></label>
+      <input type="text" data-f="vin" autocapitalize="characters" autocomplete="off" maxlength="20"><div class="err"></div></div>
+    <div class="row">
+      <div class="field" style="flex:.8"><label class="lbl">Year</label><input type="number" data-f="year" inputmode="numeric" min="1981"><div class="err"></div></div>
+      <div class="field"><label class="lbl">Make</label><input type="text" data-f="make" list="makes" autocomplete="off"><div class="err"></div></div>
+    </div>
+    <div class="field"><label class="lbl">Model</label><input type="text" data-f="model" autocomplete="off"><div class="err"></div></div>
+    <div class="field"><label class="lbl">Is it paid off?</label>
+      <select data-f="ownership"><option value="">Choose…</option><option value="own">Paid off</option>
+        <option value="finance">Making loan payments</option><option value="lease">Leased</option></select><div class="err"></div></div>
+    <div class="field"><label class="lbl">Main use</label>
+      <select data-f="primary_use"><option value="">Choose…</option><option value="commute">Commuting to work or school</option>
+        <option value="pleasure">Personal errands</option><option value="business">Business</option>
+        <option value="rideshare">Rideshare or delivery</option></select><div class="err"></div></div>
+    <div class="field"><label class="lbl">Miles per year</label>
+      <input type="number" data-f="annual_miles" inputmode="numeric" min="10000" max="100000" step="500"><div class="err"></div>
+      <div class="hint" style="font-size:13px;margin-top:4px">We quote at least 10,000. Raise it if you drive more.</div></div>
+  </div>
+</template>
+<datalist id="makes"><option>Toyota<option>Honda<option>Ford<option>Chevrolet<option>Nissan<option>Hyundai<option>Kia
+  <option>Subaru<option>Jeep<option>Tesla<option>BMW<option>Mercedes-Benz<option>Volkswagen<option>Mazda<option>Lexus
+  <option>Ram<option>GMC<option>Audi<option>Dodge<option>Acura</datalist>
+
+<script>
+"use strict";
+const STATES = "AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY".split(" ");
+const MAX = 6;
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+
+// ─── State ─────────────────────────────────────────────────────────────────
+// Kept in sessionStorage (cleared when the tab closes) so a reload doesn't
+// lose answers. Photos stay in memory only.
+const blankDriver = () => ({first_name:"",last_name:"",date_of_birth:"",marital_status:"",relationship:"",
+  license_number:"",license_state:"CA",years_licensed:"",clean_record:null,_scanned:false});
+const blankVehicle = () => ({year:"",make:"",model:"",vin:"",plate_number:"",plate_state:"",ownership:"",primary_use:"",annual_miles:"10000"});
+const defaultEff = () => { const d = new Date(); d.setDate(d.getDate() + 1); return iso(d); };
+function iso(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+
+let S = JSON.parse(sessionStorage.getItem("quoteIntake") || "null") || {
+  step: 0, drivers: [blankDriver()], vehicles: [blankVehicle()],
+  address: {street:"",unit:"",city:"",state:"CA",zip:"",own_or_rent:"",years_at_address:""},
+  contact: {email:"",phone:""},
+  prior_insurance: {currently_insured:null,carrier:"",years_with_carrier:"",bodily_injury_limits:"",expiration_date:"",lapse_reason:""},
+  coverage: {package:"",bodily_injury:"100/300",property_damage:"100",uninsured_motorist:"match_bi",medical_payments:"5000",
+    comprehensive_deductible:"500",collision_deductible:"500",rental:true,roadside:true,effective_date:defaultEff()},
+  consent: false, _addrFromLicense: false, _licenseAddr: null,
+};
+const photos = {};   // "license_front_0" -> Blob
+const save = () => sessionStorage.setItem("quoteIntake", JSON.stringify(S));
+
+const get = (path) => path.split(".").reduce((o, k) => o == null ? o : o[k], S);
+function set(path, val){
+  const ks = path.split("."); let o = S;
+  ks.slice(0, -1).forEach(k => o = o[k]); o[ks.at(-1)] = val; save();
+}
+
+// ─── Static inputs (address, contact, prior, coverage) ─────────────────────
+function fillStates(sel){
+  if (sel.options.length) return;
+  sel.append(new Option(sel.hasAttribute("data-optional") ? "—" : "State", ""));
+  STATES.forEach(s => sel.append(new Option(s, s)));
+}
+$$("select[data-states]").forEach(fillStates);
+$$("[data-radio]").forEach(box => {
+  const name = box.dataset.radio;
+  box.innerHTML = box.dataset.opts.split("|").map(o => { const [v, t] = o.split(":");
+    return `<label><input type="radio" name="${name}" value="${v}"><span>${t}</span></label>`; }).join("");
+});
+
+function bindStatic(){
+  $$("#form [name]").forEach(el => {
+    const path = el.name; let v = get(path);
+    if (el.type === "radio") {
+      if (BOOL_RADIOS.includes(path)) el.checked = v === (el.value === "yes");
+      else el.checked = v === el.value;
+    } else if (el.type === "checkbox") el.checked = !!v;
+    else el.value = v ?? "";
+  });
+  togglePrior(); toggleCustom(); toggleGarage();
+}
+const BOOL_RADIOS = ["prior_insurance.currently_insured", "address.garaging_same_as_license"];
+// Agency rule: garaging defaults to the main driver's license address and
+// the user confirms it. Without a license address they just type it.
+function toggleGarage(){
+  const la = S._licenseAddr, same = S.address.garaging_same_as_license;
+  $("#garageConfirm").classList.toggle("hidden", !la);
+  if (la) $("#licAddr").textContent = `${la.street}, ${la.city}, ${la.state} ${la.zip}`;
+  ["address.street","address.unit","address.city","address.state","address.zip"].forEach(n =>
+    $(`[name="${n}"]`).closest(".field").classList.toggle("hidden", !!la && same !== false));
+  $$("#addrCard .row").forEach(r => r.classList.toggle("hidden", !!la && same !== false));
+}
+$("#form").addEventListener("input", e => {
+  const el = e.target; if (!el.name) return;
+  let v = el.type === "checkbox" ? el.checked : el.value;
+  if (el.type === "radio") { if (!el.checked) return;
+    if (BOOL_RADIOS.includes(el.name)) v = el.value === "yes"; }
+  set(el.name, v); clearErr(el);
+  if (el.name === "address.garaging_same_as_license") {
+    const la = S._licenseAddr;
+    Object.assign(S.address, v && la ? {street: la.street, unit: "", city: la.city, state: "CA", zip: la.zip}
+                                     : {street: "", unit: "", city: "", state: "CA", zip: ""});
+    save(); bindStatic(); return;
+  }
+  if (el.name.startsWith("address.")) S._addrFromLicense = false;
+  if (el.name === "prior_insurance.currently_insured") togglePrior();
+  if (el.name === "coverage.package") toggleCustom();
+});
+function togglePrior(){
+  const v = S.prior_insurance.currently_insured;
+  $("#priorYes").classList.toggle("hidden", v !== true);
+  $("#priorNo").classList.toggle("hidden", v !== false);
+}
+function toggleCustom(){ $("#customCov").classList.toggle("hidden", S.coverage.package !== "custom"); }
+
+// ─── Repeating cards (drivers, vehicles) ───────────────────────────────────
+function renderList(kind){
+  const box = $("#" + kind), list = S[kind], tpl = $(kind === "drivers" ? "#driverTpl" : "#vehicleTpl");
+  box.innerHTML = "";
+  list.forEach((item, i) => {
+    const card = tpl.content.firstElementChild.cloneNode(true);
+    card.dataset.index = i;
+    $("[data-title]", card).textContent = kind === "drivers"
+      ? (i === 0 ? "You (main driver)" : `Driver ${i + 1}`) : `Car ${i + 1}`;
+    $("[data-remove]", card).classList.toggle("hidden", list.length === 1);
+    $("[data-remove]", card).onclick = () => { removeItem(kind, i); };
+    if (kind === "drivers" && i === 0) $("[data-relfield]", card).remove();
+    $$("select[data-states]", card).forEach(fillStates);
+    $$("[data-f]", card).forEach(el => {
+      const f = el.dataset.f;
+      if (f === "clean_record") el.value = item[f] == null ? "" : String(item[f]);
+      else if (el.type === "checkbox") el.checked = !!item[f]; else el.value = item[f] ?? "";
+      el.id = `${kind}_${i}_${f}`; const lbl = el.closest(".field")?.querySelector("label.lbl"); if (lbl) lbl.htmlFor = el.id;
+      el.addEventListener("input", () => {
+        let v = el.type === "checkbox" ? el.checked : el.value;
+        if (f === "clean_record") v = v === "" ? null : v === "true";
+        if (["license_number","plate_number","vin"].includes(f)) { v = v.toUpperCase(); el.value = v; }
+        item[f] = v; save(); clearErr(el); el.closest(".field").classList.remove("prefilled");
+        if (f === "clean_record" && v === false) showErrors({[`drivers.${i}.clean_record`]: NOT_CLEAN});
+      });
+    });
+    $$("[data-photo]", card).forEach(ph => setupPhoto(ph, kind, i));
+    box.append(card);
+  });
+  $(kind === "drivers" ? "#addDriver" : "#addVehicle").classList.toggle("hidden", list.length >= MAX);
+}
+// Agency rule: clean-record drivers only. Say so right away, kindly.
+const NOT_CLEAN = "Sorry, we can only quote drivers with no accidents, tickets or DUIs in the last 3 years right now.";
+function removeItem(kind, i){
+  S[kind].splice(i, 1);
+  // Re-key photos so indexes stay aligned with the list.
+  const prefixes = kind === "drivers" ? ["license_front_", "license_back_"] : ["plate_"];
+  prefixes.forEach(p => { for (let j = i; j < MAX; j++) { if (photos[p + (j + 1)]) photos[p + j] = photos[p + (j + 1)]; else delete photos[p + j]; } });
+  save(); renderList(kind);
+}
+$("#addDriver").onclick = () => { S.drivers.push(blankDriver()); save(); renderList("drivers"); $$("[data-driver]").at(-1).scrollIntoView({behavior:"smooth"}); };
+$("#addVehicle").onclick = () => { S.vehicles.push(blankVehicle()); save(); renderList("vehicles"); $$("[data-vehicle]").at(-1).scrollIntoView({behavior:"smooth"}); };
+
+// ─── Photos ────────────────────────────────────────────────────────────────
+function setupPhoto(ph, kind, i){
+  const key = `${ph.dataset.photo}_${i}`, input = $("input", ph);
+  if (photos[key]) showThumb(ph, photos[key]);
+  input.addEventListener("change", async () => {
+    const file = input.files[0]; if (!file) return;
+    ph.setAttribute("aria-busy", "true");
+    let barcode = "";
+    if (ph.dataset.photo === "license_back") barcode = await detectBarcode(file);
+    const blob = await shrink(file);
+    photos[key] = blob; showThumb(ph, blob); ph.removeAttribute("aria-busy");
+    if (kind === "drivers") scanLicense(i, ph.dataset.photo, barcode);
+  });
+}
+function showThumb(ph, blob){
+  $("img", ph)?.remove(); $(".tag", ph)?.remove();
+  const img = new Image(); img.src = URL.createObjectURL(blob); img.alt = "";
+  const tag = document.createElement("span"); tag.className = "tag"; tag.textContent = "Retake";
+  ph.append(img, tag); ph.classList.add("has-img");
+}
+// Resize to at most 2000px on the long side, JPEG. Keeps uploads small on
+// cellular. If the browser can't decode the format (e.g. HEIC outside Safari),
+// send the original file.
+async function shrink(file, maxSide = 2000){
+  try {
+    const bmp = await createImageBitmap(file, {imageOrientation: "from-image"});
+    const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    return await new Promise(r => c.toBlob(b => r(b || file), "image/jpeg", 0.85));
+  } catch { return file; }
+}
+// Decode the PDF417 barcode in the browser where supported (Chrome on
+// Android/macOS). Elsewhere the server tries, then the AI read of the front.
+async function detectBarcode(file){
+  try {
+    if (!("BarcodeDetector" in window)) return "";
+    const fmts = await BarcodeDetector.getSupportedFormats();
+    if (!fmts.includes("pdf417")) return "";
+    const bmp = await createImageBitmap(file);
+    const codes = await new BarcodeDetector({formats: ["pdf417"]}).detect(bmp);
+    return codes[0]?.rawValue || "";
+  } catch { return ""; }
+}
+
+async function scanLicense(i, side, barcode){
+  const card = $(`[data-driver][data-index="${i}"]`), msg = $("[data-scanmsg]", card);
+  const d = S.drivers[i];
+  const back = photos[`license_back_${i}`], front = photos[`license_front_${i}`];
+  // Only rescan when it can add something: a new back photo, or a front
+  // photo when the back hasn't given us the details yet.
+  if (side === "license_front" && d._scanned === "barcode") return;
+  msg.innerHTML = `<div class="notice busy">Reading the license…</div>`;
+  const fd = new FormData();
+  if (barcode) fd.append("barcode", barcode);
+  if (back) fd.append("back", back, "back.jpg");
+  if (front) fd.append("front", front, "front.jpg");
+  let res;
+  try { res = await (await fetch("/api/license-scan", {method: "POST", body: fd})).json(); }
+  catch { msg.innerHTML = `<div class="notice warn">Couldn't reach the server. You can type the details below.</div>`; return; }
+  if (!res.fields) {
+    const tip = !back ? "Try a photo of the back (the barcode side)." : !front ? "Try adding the front too, or type the details below." : "Please type the details below.";
+    msg.innerHTML = `<div class="notice warn">We couldn't read it. ${tip}</div>`; return;
+  }
+  const f = res.fields;
+  ["first_name","last_name","date_of_birth","license_number","license_state"].forEach(k => {
+    if (!f[k]) return;
+    d[k] = f[k];
+    const el = $(`[data-f="${k}"]`, card); el.value = f[k]; el.closest(".field").classList.add("prefilled"); clearErr(el);
+  });
+  d._scanned = res.source; d._license_expires = f.license_expires || ""; d._license_issued = f.license_issued || "";
+  // Main driver's license address is a good first guess for garaging address.
+  if (i === 0 && f.address && f.address.zip) {
+    S._licenseAddr = f.address;
+    Object.assign(S.address, {street: f.address.street, unit: "", city: f.address.city, state: "CA",
+                              zip: f.address.zip, garaging_same_as_license: null});
+    bindStatic();
+  }
+  save();
+  const notes = [`<div class="notice ok">Filled in from the ${res.source === "barcode" ? "barcode" : "photo"}. Check the highlighted fields.</div>`]
+    .concat(res.warnings.map(w => `<div class="notice warn">${esc(w)}</div>`));
+  msg.innerHTML = notes.join("");
+}
+function esc(s){ return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+// ─── Validation (quick client checks; the server is the source of truth) ───
+const STEPS = $$("section.step").map(s => s.dataset.step);
+function clearErr(el){ const f = el.closest(".field"); if (f) f.classList.remove("invalid"); }
+function showErrors(errs){
+  $$(".field.invalid").forEach(f => f.classList.remove("invalid"));
+  let first = null;
+  for (const [path, msg] of Object.entries(errs)) {
+    const el = fieldFor(path); if (!el) continue;
+    const f = el.closest(".field"); f.classList.add("invalid"); $(".err", f).textContent = msg;
+    if (!first) first = {el, path};
+  }
+  return first;
+}
+function fieldFor(path){
+  const p = path.split(".");
+  if ((p[0] === "drivers" || p[0] === "vehicles") && p.length === 3)
+    return $(`#${p[0]}_${p[1]}_${p[2]}`);
+  if (p[0] === "coverage" && p[1] === "package") return $("#pkgField .pkg input");
+  return $(`[name="${path}"]`);
+}
+function stepOf(path){
+  const top = path.split(".")[0];
+  return ({drivers:"drivers",vehicles:"vehicles",address:"address",contact:"address",prior_insurance:"prior",coverage:"coverage",consent:"review"})[top];
+}
+function req(errs, path, v, msg = "Required"){ if (v === "" || v == null) errs[path] = msg; }
+function validateStep(step){
+  const e = {};
+  if (step === "drivers") S.drivers.forEach((d, i) => {
+    ["first_name","last_name","date_of_birth","license_number","license_state","marital_status","years_licensed"].forEach(k => req(e, `drivers.${i}.${k}`, d[k]));
+    if (d.clean_record == null) e[`drivers.${i}.clean_record`] = "Please answer";
+    else if (d.clean_record === false) e[`drivers.${i}.clean_record`] = NOT_CLEAN;
+    if (i > 0) req(e, `drivers.${i}.relationship`, d.relationship);
+    if (d.license_state === "CA" && d.license_number && !/^[A-Z]\d{7}$/.test(d.license_number)) e[`drivers.${i}.license_number`] = "CA license numbers are 1 letter and 7 digits";
+  });
+  if (step === "vehicles") S.vehicles.forEach((v, i) => {
+    ["year","make","model","ownership","primary_use","annual_miles"].forEach(k => req(e, `vehicles.${i}.${k}`, v[k]));
+    if (!v.vin && !v.plate_number) e[`vehicles.${i}.plate_number`] = "Enter the plate or the VIN";
+    if (v.annual_miles !== "" && Number(v.annual_miles) < 10000) e[`vehicles.${i}.annual_miles`] = "Miles per year can't be less than 10,000";
+  });
+  if (step === "address") {
+    const same = S.address.garaging_same_as_license, la = S._licenseAddr;
+    if (la && same == null) e["address.garaging_same_as_license"] = "Please confirm";
+    else if (la && same && la.state !== "CA") e["address.garaging_same_as_license"] = "Your license address is outside California. Choose No and enter where the cars are kept.";
+    ["street","city","state","zip","own_or_rent"].forEach(k => req(e, `address.${k}`, S.address[k]));
+    if (S.address.zip && !/^9[0-6]\d{3}(-\d{4})?$/.test(S.address.zip)) e["address.zip"] = "Enter a California ZIP";
+    req(e, "contact.email", S.contact.email);
+    if (S.contact.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(S.contact.email)) e["contact.email"] = "Enter a valid email";
+    if (S.contact.phone.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "").length !== 10) e["contact.phone"] = "Enter a 10-digit phone number";
+  }
+  if (step === "prior") {
+    if (S.prior_insurance.currently_insured === null) e["prior_insurance.currently_insured"] = "Choose one";
+    if (S.prior_insurance.currently_insured) ["carrier","years_with_carrier","bodily_injury_limits"].forEach(k => req(e, `prior_insurance.${k}`, S.prior_insurance[k]));
+  }
+  if (step === "coverage") {
+    req(e, "coverage.package", S.coverage.package, "Pick a coverage level"); req(e, "coverage.effective_date", S.coverage.effective_date);
+    const financed = S.vehicles.some(v => v.ownership === "finance" || v.ownership === "lease");
+    const c = S.coverage, noPhys = c.package === "state_minimum" || (c.package === "custom" && (c.collision_deductible === "none" || c.comprehensive_deductible === "none"));
+    if (financed && noPhys) e[c.package === "custom" ? "coverage.collision_deductible" : "coverage.package"] = "Your lender requires comprehensive and collision on a financed or leased car";
+  }
+  if (step === "review" && !S.consent) e.consent = "Please agree so we can request quotes";
+  return e;
+}
+
+// ─── Review ────────────────────────────────────────────────────────────────
+const LBL = {"30/60":"$30k / $60k","15/30":"$15k / $30k",match_bi:"Same as injury",none:"None",own:"Paid off",finance:"Loan",lease:"Lease",
+  commute:"Commute",pleasure:"Personal",business:"Business",rideshare:"Rideshare",state_minimum:"California minimum",
+  standard:"Standard",premium:"Premium",custom:"Custom",rent:"Rent",other:"Other",unknown:"Not sure"};
+const L = v => LBL[v] ?? v;
+function dl(rows){ return "<dl>" + rows.filter(r => r[1] !== "" && r[1] != null).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("") + "</dl>"; }
+function card(title, step, body){ return `<div class="card"><h3>${esc(title)}<button type="button" class="btn-link" data-goto="${step}">Edit</button></h3>${body}</div>`; }
+function renderReview(){
+  const a = S.address, p = S.prior_insurance, c = S.coverage;
+  let h = "";
+  S.drivers.forEach((d, i) => {
+    const ph = ["license_front","license_back"].filter(k => photos[`${k}_${i}`]).length;
+    h += card(i === 0 ? "You" : `Driver ${i + 1}`, "drivers", dl([["Name", `${d.first_name} ${d.last_name}`], ["Born", d.date_of_birth],
+      ["License", `${d.license_number} (${d.license_state})`], ["Marital status", d.marital_status], i ? ["Relationship", d.relationship] : ["", ""],
+      ["Years licensed", d.years_licensed], ["Accidents, tickets, DUIs (3 yrs)", d.clean_record ? "None" : "Yes"], ["License photos", `${ph} of 2`]]));
+  });
+  S.vehicles.forEach((v, i) => h += card(`Car ${i + 1}`, "vehicles", dl([["Car", `${v.year} ${v.make} ${v.model}`],
+    ["Plate", v.plate_number ? `${v.plate_number} ${v.plate_state}` : ""], ["VIN", v.vin], ["Ownership", L(v.ownership)],
+    ["Use", L(v.primary_use)], ["Miles / year", v.annual_miles ? Number(v.annual_miles).toLocaleString() : ""],
+    ["Plate photo", photos[`plate_${i}`] ? "Yes" : "No"]])));
+  h += card("Address & contact", "address", dl([["Address", `${a.street}${a.unit ? ", " + a.unit : ""}, ${a.city}, ${a.state} ${a.zip}`],
+    ["Home", L(a.own_or_rent)], ["Email", S.contact.email], ["Phone", S.contact.phone]]));
+  h += card("Current insurance", "prior", p.currently_insured
+    ? dl([["Company", p.carrier], ["Years", p.years_with_carrier], ["Limits", L(p.bodily_injury_limits)], ["Ends", p.expiration_date]])
+    : dl([["Insured now", "No"], ["Reason", p.lapse_reason]]));
+  h += card("Coverage", "coverage", dl([["Level", L(c.package)], c.package === "custom" ? ["Injury", L(c.bodily_injury)] : ["", ""],
+    c.package === "custom" ? ["Deductibles", `Comp ${L(c.comprehensive_deductible)}, collision ${L(c.collision_deductible)}`] : ["", ""],
+    ["Starts", c.effective_date]]));
+  $("#review").innerHTML = h;
+  $$("[data-goto]").forEach(b => b.onclick = () => go(STEPS.indexOf(b.dataset.goto)));
+}
+
+// ─── Navigation + submit ───────────────────────────────────────────────────
+function go(n){
+  S.step = Math.max(0, Math.min(n, STEPS.length - 1)); save();
+  $$("section.step").forEach((s, i) => s.classList.toggle("active", i === S.step));
+  const visible = STEPS.length - 1;  // "done" isn't counted
+  $("#progress").innerHTML = Array.from({length: visible}, (_, i) => `<span class="${i <= S.step ? "on" : ""}"></span>`).join("");
+  const step = STEPS[S.step];
+  $("#stepLabel").textContent = step === "done" ? "" : `Step ${S.step + 1} of ${visible} · ${$$("section.step")[S.step].dataset.title}`;
+  $("#backBtn").classList.toggle("hidden", S.step === 0);
+  $("#nextBtn").textContent = step === "review" ? "Get my quotes" : "Continue";
+  $("#footer").classList.toggle("hidden", step === "done");
+  if (step === "review") renderReview();
+  window.scrollTo(0, 0);
+}
+$("#backBtn").onclick = () => go(S.step - 1);
+$("#nextBtn").onclick = async () => {
+  const step = STEPS[S.step], errs = validateStep(step);
+  const first = showErrors(errs);
+  if (first) { first.el.scrollIntoView({behavior: "smooth", block: "center"}); first.el.focus({preventScroll: true}); return; }
+  if (step === "review") return submit();
+  go(S.step + 1);
+};
+
+function payload(){
+  const strip = o => Object.fromEntries(Object.entries(o).filter(([k]) => !k.startsWith("_")));
+  return {contact: S.contact, address: S.address, drivers: S.drivers.map(strip), vehicles: S.vehicles,
+    prior_insurance: S.prior_insurance, coverage: S.coverage, consent: S.consent,
+    license_scan: S.drivers.map(d => ({source: d._scanned || null, expires: d._license_expires || "", issued: d._license_issued || ""}))};
+}
+async function submit(){
+  const btn = $("#nextBtn"), msg = $("#submitMsg");
+  btn.disabled = true; btn.textContent = "Sending…"; msg.innerHTML = "";
+  const fd = new FormData();
+  fd.append("data", JSON.stringify(payload()));
+  for (const [k, blob] of Object.entries(photos)) fd.append(k, blob, k + ".jpg");
+  try {
+    const r = await fetch("/api/quote-requests", {method: "POST", body: fd});
+    const body = await r.json();
+    if (r.status === 201) {
+      $("#refId").textContent = body.id;
+      sessionStorage.removeItem("quoteIntake");
+      go(STEPS.indexOf("done")); return;
+    }
+    if (body.fields) {
+      const firstPath = Object.keys(body.fields)[0];
+      go(STEPS.indexOf(stepOf(firstPath)));
+      const first = showErrors(body.fields);
+      first?.el.scrollIntoView({behavior: "smooth", block: "center"});
+    } else msg.innerHTML = `<div class="notice bad">${esc(body.error || "Something went wrong.")}</div>`;
+  } catch {
+    msg.innerHTML = `<div class="notice bad">Couldn't send. Check your connection and try again.</div>`;
+  } finally { btn.disabled = false; if (STEPS[S.step] === "review") btn.textContent = "Get my quotes"; }
+}
+
+// ─── Start ─────────────────────────────────────────────────────────────────
+$("#cv_eff").min = iso(new Date());
+const maxEff = new Date(); maxEff.setDate(maxEff.getDate() + 60); $("#cv_eff").max = iso(maxEff);
+renderList("drivers"); renderList("vehicles"); bindStatic();
+go(S.step === STEPS.indexOf("done") ? 0 : S.step);
+</script>
+</body>
+</html>
