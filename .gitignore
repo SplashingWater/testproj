@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+# Quote requests hold license photos and personal data. Never commit them.
+quote_data/
+.quote_intake/
