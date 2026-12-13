@@ -35,7 +35,7 @@ DEFAULT_PORT = 8780
 # emails. Set these before going live; they appear on the form and are saved
 # on every quote request.
 AGENCY = {
-    "name": os.environ.get("AGENCY_NAME", ""),
+    "name": os.environ.get("AGENCY_NAME", "Candor Insurance Services"),
     "ca_license_number": os.environ.get("AGENCY_CA_LICENSE", "0M47039"),
 }
 

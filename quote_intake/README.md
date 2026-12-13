@@ -6,7 +6,7 @@ quote and saves it as one quote request record. Separate from
 
 ## Run
 
-    AGENCY_NAME="Your Agency" python3 -m quote_intake.server --host 0.0.0.0 --port 8780
+    python3 -m quote_intake.server --host 0.0.0.0 --port 8780
 
 Open `http://<your-computer-ip>:8780` on a phone on the same Wi-Fi. Requests
 are saved under `~/.quote_intake/requests/<id>/` (record.json + photos,
@@ -39,7 +39,7 @@ Tests: `python3 -m unittest tests.test_quote_intake`
   rating factor). Credit is not collected.
 - CA minimum liability is 30/60/15 (since 2025-01-01).
 - CA license numbers are checked as 1 letter + 7 digits.
-- The agency name and CA license number (default 0M47039, override with
+- The agency name (default Candor Insurance Services, `AGENCY_NAME`) and CA license number (default 0M47039, override with
   `AGENCY_CA_LICENSE`) show on the form and are saved on
   every record (needed on written quotes and quote emails).
 
