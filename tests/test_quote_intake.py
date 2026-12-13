@@ -192,6 +192,24 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
         self.assertEqual(len(self.store.list()), 1)
 
+    def test_purge_photos_after_30_days(self):
+        from datetime import datetime, timezone
+        rec = schema.normalize(valid(), today=TODAY)
+        old = self.store.create(rec, {"license_front_0": JPEG, "plate_0": JPEG})
+        held = self.store.create(schema.normalize(valid(), today=TODAY), {"plate_0": JPEG})
+        path = os.path.join(self.dir, held["id"], "record.json")
+        data = json.load(open(path))
+        data["photo_hold"] = True
+        json.dump(data, open(path, "w"))
+        created = datetime.fromisoformat(old["created_at"])
+        self.assertEqual(self.store.purge_photos(now=created + timedelta(days=29)), [])
+        self.assertEqual(self.store.purge_photos(now=created + timedelta(days=31)), [old["id"]])
+        after = self.store.get(old["id"])
+        self.assertEqual(after["photos"], [])
+        self.assertNotIn("plate_photo", after["vehicles"][0])
+        self.assertEqual(sorted(os.listdir(os.path.join(self.dir, old["id"]))), ["record.json"])
+        self.assertEqual(len(self.store.get(held["id"])["photos"]), 1)
+
     def test_rejects_bad_photos(self):
         rec = schema.normalize(valid(), today=TODAY)
         from quote_intake.storage import PhotoError
@@ -253,6 +271,12 @@ class ServerTests(unittest.TestCase):
     def test_form_page(self):
         with urllib.request.urlopen(self.base + "/") as r:
             self.assertIn(b"Car insurance quote", r.read())
+
+    def test_privacy_notice_page(self):
+        with urllib.request.urlopen(self.base + "/privacy") as r:
+            page = r.read()
+        self.assertIn(b"Candor Insurance Services privacy notice", page)
+        self.assertIn(b"<h2>", page)
 
     def test_submit_round_trip(self):
         data = valid(coverage={"package": "premium",

@@ -67,3 +67,13 @@ If none work, the user types the details.
 
 There is no login yet: anyone who can reach the server can read requests.
 Keep it on localhost or a private network until auth is added.
+
+## Privacy notice
+
+The short version of the privacy notice shows at the top of the first
+screen, and the full notice is served at `/privacy` from
+`static/privacy-notice.md` (a draft pending counsel review: fill in the
+bracketed items before going live). To match it, the server deletes license
+and plate photos 30 days after the quote request unless the record has
+`"photo_hold": true` (for when a carrier asks for a copy). Card numbers are
+not collected by this form.

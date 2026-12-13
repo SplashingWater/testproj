@@ -20,6 +20,7 @@ from datetime import datetime, timezone
 DEFAULT_DATA_DIR = os.path.expanduser("~/.quote_intake/requests")
 
 MAX_PHOTO_BYTES = 10 * 1024 * 1024
+PHOTO_RETENTION_DAYS = 30  # matches the privacy notice
 
 # Photo slots the form can send. Index is the driver/vehicle position.
 PHOTO_FIELD_RE = re.compile(r"^(license_front|license_back|plate)_(\d)$")
@@ -132,6 +133,41 @@ class QuoteStore:
                         "state": r["address"]["state"]})
         out.sort(key=lambda r: r["created_at"], reverse=True)
         return out
+
+    def purge_photos(self, days=PHOTO_RETENTION_DAYS, now=None):
+        """Delete license and plate photos older than `days`.
+
+        The privacy notice promises photos are deleted within 30 days after
+        the quote unless a carrier asks for a copy; set "photo_hold": true on
+        a record to keep its photos. Returns the ids that were purged.
+        """
+        now = now or datetime.now(timezone.utc)
+        purged = []
+        for name in os.listdir(self.data_dir):
+            try:
+                rec = self.get(name)
+            except (KeyError, ValueError):
+                continue
+            if rec.get("photo_hold") or rec.get("photos_deleted_at") or not rec.get("photos"):
+                continue
+            if (now - datetime.fromisoformat(rec["created_at"])).days < days:
+                continue
+            with self._lock:
+                for meta in rec["photos"]:
+                    try:
+                        os.remove(self._path(name, meta["file"]))
+                    except FileNotFoundError:
+                        pass
+                rec["photos"] = []
+                rec["photos_deleted_at"] = now.isoformat(timespec="seconds")
+                for d in rec["drivers"]:
+                    d.pop("license_front_photo", None)
+                    d.pop("license_back_photo", None)
+                for v in rec["vehicles"]:
+                    v.pop("plate_photo", None)
+                self._write(self._path(name, "record.json"), json.dumps(rec, indent=2).encode())
+            purged.append(name)
+        return purged
 
     @staticmethod
     def _write(path, data):

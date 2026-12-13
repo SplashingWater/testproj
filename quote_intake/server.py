@@ -18,7 +18,10 @@ import html
 import http.server
 import json
 import os
+import re
 import socketserver
+import threading
+import time
 from email.parser import BytesParser
 from email.policy import HTTP
 from urllib.parse import urlparse
@@ -98,6 +101,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
         parts = [p for p in urlparse(self.path).path.split("/") if p]
+        if parts == ["privacy"]:
+            with open(os.path.join(STATIC_DIR, "privacy-notice.md"), encoding="utf-8") as f:
+                return self._bytes(render_notice(f.read()).encode(), "text/html; charset=utf-8")
         if not parts or parts == ["index.html"]:
             with open(os.path.join(STATIC_DIR, "index.html"), encoding="utf-8") as f:
                 page = f.read().replace("{{AGENCY_LINE}}", html.escape(agency_line()))
@@ -186,6 +192,48 @@ class Handler(http.server.BaseHTTPRequestHandler):
         return self._json(200, result)
 
 
+def render_notice(md):
+    """Tiny Markdown-to-HTML for the privacy notice (headings, lists, bold)."""
+    out, in_list = [], False
+    for line in md.splitlines():
+        text = html.escape(line.strip())
+        text = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", text)
+        if text.startswith("- "):
+            if not in_list:
+                out.append("<ul>")
+                in_list = True
+            out.append(f"<li>{text[2:]}</li>")
+            continue
+        if in_list:
+            out.append("</ul>")
+            in_list = False
+        if text.startswith("## "):
+            out.append(f"<h2>{text[3:]}</h2>")
+        elif text.startswith("# "):
+            out.append(f"<h1>{text[2:]}</h1>")
+        elif text:
+            out.append(f"<p>{text}</p>")
+    if in_list:
+        out.append("</ul>")
+    return ("<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'>"
+            "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+            "<title>Privacy notice</title><style>body{font:16px/1.5 -apple-system,Segoe UI,"
+            "Roboto,sans-serif;max-width:680px;margin:0 auto;padding:20px;color:#1F2328}"
+            "h1{font-size:24px}h2{font-size:19px;margin-top:24px}</style></head><body>"
+            + "\n".join(out) + "</body></html>")
+
+
+def purge_loop(store, every_seconds=6 * 3600):
+    while True:
+        try:
+            purged = store.purge_photos()
+            if purged:
+                print(f"Deleted photos for {len(purged)} request(s) past the retention period")
+        except Exception as e:  # keep the server running
+            print(f"Photo purge failed: {e}")
+        time.sleep(every_seconds)
+
+
 class ThreadingServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
     daemon_threads = True
     allow_reuse_address = True
@@ -201,6 +249,7 @@ def main():
 
     Handler.store = QuoteStore(args.data_dir)
     server = ThreadingServer((args.host, args.port), Handler)
+    threading.Thread(target=purge_loop, args=(Handler.store,), daemon=True).start()
     print(f"Quote intake running at http://{args.host}:{args.port}")
     print(f"Saving requests to {Handler.store.data_dir}")
     try:
