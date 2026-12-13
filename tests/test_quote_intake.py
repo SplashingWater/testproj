@@ -29,7 +29,7 @@ def valid(**over):
                     "zip": "95822", "own_or_rent": "own", "years_at_address": "3"},
         "drivers": [{"first_name": "Pat", "last_name": "Lee", "date_of_birth": "1990-06-20",
                      "marital_status": "married", "license_number": "d123 4562",
-                     "license_state": "CA", "years_licensed": "15", "clean_record": True}],
+                     "license_state": "CA", "clean_record": True}],
         "vehicles": [{"year": "2021", "make": "Toyota", "model": "Camry",
                       "plate_number": "8abc123", "plate_state": "CA", "ownership": "own",
                       "primary_use": "commute"}],
@@ -117,10 +117,16 @@ class SchemaTests(unittest.TestCase):
         with self.assertRaises(schema.ValidationError) as cm:
             schema.normalize(valid(drivers=[d]), today=TODAY)
         self.assertIn("no accidents", cm.exception.errors["drivers.0.clean_record"])
-        d = dict(valid()["drivers"][0], years_licensed="30")  # born 1990
-        with self.assertRaises(schema.ValidationError) as cm:
-            schema.normalize(valid(drivers=[d]), today=TODAY)
-        self.assertIn("drivers.0.years_licensed", cm.exception.errors)
+        # born 1990-06-20, so 36 on TODAY
+        self.assertEqual(out["drivers"][0]["age_first_licensed"], 16)
+        self.assertEqual(out["drivers"][0]["years_licensed"], 20)
+        d = dict(valid()["drivers"][0], age_first_licensed="25")
+        self.assertEqual(schema.normalize(valid(drivers=[d]), today=TODAY)["drivers"][0]["years_licensed"], 11)
+        for bad in ("15", "56", "40"):  # below 16, above 55, older than the driver
+            d = dict(valid()["drivers"][0], age_first_licensed=bad)
+            with self.assertRaises(schema.ValidationError) as cm:
+                schema.normalize(valid(drivers=[d]), today=TODAY)
+            self.assertIn("drivers.0.age_first_licensed", cm.exception.errors)
 
     def test_effective_date_window(self):
         with self.assertRaises(schema.ValidationError) as cm:
@@ -177,7 +183,7 @@ class StoreTests(unittest.TestCase):
         shutil.rmtree(self.dir)
 
     def test_create_and_read_back(self):
-        rec = schema.normalize(valid())
+        rec = schema.normalize(valid(), today=TODAY)
         stored = self.store.create(rec, {"license_front_0": JPEG, "plate_0": PNG})
         self.assertEqual(self.store.get(stored["id"])["drivers"][0]["license_front_photo"],
                          "license_front_0.jpg")
@@ -187,7 +193,7 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(len(self.store.list()), 1)
 
     def test_rejects_bad_photos(self):
-        rec = schema.normalize(valid())
+        rec = schema.normalize(valid(), today=TODAY)
         from quote_intake.storage import PhotoError
         with self.assertRaises(PhotoError):
             self.store.create(rec, {"plate_0": b"not an image"})

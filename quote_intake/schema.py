@@ -23,6 +23,10 @@ US_STATES = {
 # driver can raise it but not lower it.
 DEFAULT_ANNUAL_MILES = MIN_ANNUAL_MILES = 10000
 
+# Agency rule (Min, 2026-12-13): licensed at 16 unless the driver says later;
+# never above 55.
+DEFAULT_AGE_FIRST_LICENSED, MAX_AGE_FIRST_LICENSED = 16, 55
+
 # California only for now. Widen this set when we add states.
 SUPPORTED_STATES = {"CA"}
 # CA minimum liability since 2025-01-01 (SB 1107): 30/60/15.
@@ -186,8 +190,13 @@ def normalize(raw, today=None):
                                     re.sub(r"\s", "", _s(rd.get("license_number"))).upper()),
             "license_state": c.choice(f"{p}.license_state",
                                       _s(rd.get("license_state")).upper(), US_STATES),
-            # Prop 103 rates on years of driving experience; asked directly.
-            "years_licensed": c.int_range(f"{p}.years_licensed", rd.get("years_licensed"), 0, 80),
+            # Agency rule (Min, 2026-12-13): assume first licensed at 16; the
+            # driver can raise it, up to 55. Years licensed (a Prop 103 rating
+            # factor) is derived from it and the date of birth.
+            "age_first_licensed": c.int_range(f"{p}.age_first_licensed",
+                                              rd.get("age_first_licensed") or DEFAULT_AGE_FIRST_LICENSED,
+                                              DEFAULT_AGE_FIRST_LICENSED, MAX_AGE_FIRST_LICENSED),
+            "years_licensed": None,
             # Agency rule (Min, 2026-12-06): a driver who can't confirm no
             # accidents or violations is declined and can't proceed. GUESS: 3-year lookback, matching the
             # CA Good Driver Discount window (Ins. Code 1861.025).
@@ -204,10 +213,13 @@ def normalize(raw, today=None):
             c.errors[f"{p}.date_of_birth"] = "Enter a date of birth"
         else:
             age = today.year - dob.year - ((today.month, today.day) < (dob.month, dob.day))
-            if not 15 <= age <= 110:
-                c.errors[f"{p}.date_of_birth"] = "Driver must be 15 or older"
-            elif d["years_licensed"] is not None and d["years_licensed"] > age - 15:
-                c.errors[f"{p}.years_licensed"] = "That's more years than this driver's age allows"
+            if not 16 <= age <= 110:
+                c.errors[f"{p}.date_of_birth"] = "Driver must be 16 or older"
+            elif d["age_first_licensed"] is not None:
+                if d["age_first_licensed"] > age:
+                    c.errors[f"{p}.age_first_licensed"] = "Can't be older than the driver is now"
+                else:
+                    d["years_licensed"] = age - d["age_first_licensed"]
         drivers.append(d)
 
     # What the license scan found, so carriers/reviewers know which fields

@@ -19,7 +19,8 @@ Tests: `python3 -m unittest tests.test_quote_intake`
 1. **Drivers**: photo of the back of each license (PDF417 barcode) and the
    front. The barcode fills name, date of birth, license number and state,
    and the main driver's address. The user checks and edits, then answers
-   what the card doesn't hold: marital status, years licensed, and whether
+   what the card doesn't hold: marital status, age first licensed (pre-filled
+   at 16, can be raised up to 55; years licensed is worked out from it), and whether
    they had any accidents, tickets or DUIs in 3 years (agency rule: clean
    records only, so "yes" stops the quote with a polite message).
 2. **Vehicles**: plate photo, plate or VIN, year/make/model, ownership,
