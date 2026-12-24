@@ -30,7 +30,7 @@ Tests: `python3 -m unittest tests.test_quote_intake`
    barcode, or by AI, and checked with the VIN check digit), plate or VIN, year/make/model, ownership,
    how long they've had it (estimated from the model year,
    under a year = 6-12 months; editable), use (defaults to commute), annual
-   anti-theft device (starts at Yes, customer confirms or changes), miles
+   anti-theft device (Yes for model year 2023+, else No; customer can change), miles
    (pre-filled at 10,000; can be raised, not lowered; agency rule).
 3. **Address & contact**: garaging address defaults to the main driver's
    license address and the user confirms it (or enters another CA address);

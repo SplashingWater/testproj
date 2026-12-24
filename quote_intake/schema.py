@@ -47,6 +47,8 @@ MARITAL = {"single", "married", "divorced", "widowed", "separated", "domestic_pa
 OWNERSHIP = {"own", "finance", "lease"}
 USES = {"commute", "pleasure", "business", "rideshare"}
 OWN_RENT = {"own", "rent", "other"}
+ANTI_THEFT_FROM_YEAR = 2023
+
 # "How long have you had this vehicle?" (MOTER's choices). The form estimates
 # it from the model year (Min, 2026-12-24); the customer can correct it.
 TENURE = {"lt_1_month", "1_5_months", "6_12_months", "1_2_years", "3_4_years",
@@ -272,10 +274,11 @@ def normalize(raw, today=None):
                                     US_STATES, required=False),
             "ownership": c.choice(f"{p}.ownership", _s(rv.get("ownership")), OWNERSHIP),
             "tenure": c.choice(f"{p}.tenure", _s(rv.get("tenure")), TENURE),
-            # Agency rule (Min, 2026-12-24): starts as "Yes"; the customer
-            # sees it and can change it, so the answer is theirs.
-            "anti_theft": c.choice(f"{p}.anti_theft", _s(rv.get("anti_theft")) or "yes",
-                                   {"yes", "no"}) == "yes",
+            # Agency rule (Min, 2026-12-24): starts as Yes for model year 2023
+            # or newer, No for older; the customer sees it and can change it.
+            "anti_theft": c.choice(f"{p}.anti_theft", _s(rv.get("anti_theft")) or (
+                "yes" if str(rv.get("year", "")).isdigit() and int(rv["year"]) >= ANTI_THEFT_FROM_YEAR
+                else "no"), {"yes", "no"}) == "yes",
             "primary_use": c.choice(f"{p}.primary_use", _s(rv.get("primary_use")), USES),
             "annual_miles": c.int_range(f"{p}.annual_miles",
                                         rv.get("annual_miles") or DEFAULT_ANNUAL_MILES,
