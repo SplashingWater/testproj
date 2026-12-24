@@ -23,7 +23,7 @@ MAX_PHOTO_BYTES = 10 * 1024 * 1024
 PHOTO_RETENTION_DAYS = 30  # matches the privacy notice
 
 # Photo slots the form can send. Index is the driver/vehicle position.
-PHOTO_FIELD_RE = re.compile(r"^(license_front|license_back|plate)_(\d)$")
+PHOTO_FIELD_RE = re.compile(r"^(license_front|license_back|plate|vin)_(\d)$")
 
 _SIGNATURES = [
     (b"\xff\xd8\xff", "jpg", "image/jpeg"),
@@ -90,8 +90,8 @@ class QuoteStore:
                 self._write(os.path.join(folder, name), data)
                 meta = {"file": name, "kind": kind, "mime": mime, "bytes": len(data)}
                 photo_meta.append(meta)
-                if kind == "plate":
-                    record["vehicles"][idx]["plate_photo"] = name
+                if kind in ("plate", "vin"):
+                    record["vehicles"][idx][f"{kind}_photo"] = name
                 else:
                     record["drivers"][idx][f"{kind}_photo"] = name
 
@@ -114,7 +114,7 @@ class QuoteStore:
             raise KeyError(request_id)
 
     def photo_path(self, request_id, name):
-        if not re.fullmatch(r"(license_front|license_back|plate)_\d\.(jpg|png|webp|heic)", name):
+        if not re.fullmatch(r"(license_front|license_back|plate|vin)_\d\.(jpg|png|webp|heic)", name):
             raise KeyError(name)
         path = self._path(request_id, name)
         if not os.path.isfile(path):
@@ -165,6 +165,7 @@ class QuoteStore:
                     d.pop("license_back_photo", None)
                 for v in rec["vehicles"]:
                     v.pop("plate_photo", None)
+                    v.pop("vin_photo", None)
                 self._write(self._path(name, "record.json"), json.dumps(rec, indent=2).encode())
             purged.append(name)
         return purged

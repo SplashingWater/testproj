@@ -119,7 +119,7 @@ nav.footer .back{flex:0 0 96px}
 <!-- 2. Vehicles -->
 <section class="step" data-step="vehicles" data-title="Vehicles">
   <h2>Which cars?</h2>
-  <p class="lead">A photo of the license plate helps us find the exact car. A VIN works too.</p>
+  <p class="lead">Take photos of the license plate and the VIN sticker (inside the driver door frame, or at the bottom of the windshield). We'll fill in the VIN for you to check.</p>
   <div id="vehicles"></div>
   <button type="button" class="btn btn-add" id="addVehicle">+ Add another car</button>
 </section>
@@ -319,12 +319,16 @@ nav.footer .back{flex:0 0 96px}
       <label class="photo" data-photo="plate"><input type="file" accept="image/*" capture="environment">
         <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><rect x="2" y="7" width="20" height="10" rx="2"/><path d="M6 12h3M11 12h3M16 12h2"/></svg>
         <strong>License plate photo</strong><span>back of the car</span></label>
+      <label class="photo" data-photo="vin"><input type="file" accept="image/*" capture="environment">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M6 9h12M6 13h8M6 9v0M7 16h1M9 16h1M11 16h2M14 16h1M16 16h2"/></svg>
+        <strong>VIN sticker photo</strong><span>driver door frame or windshield</span></label>
     </div>
+    <div data-vinmsg></div>
     <div class="row" style="margin-top:14px">
       <div class="field" style="flex:1.4"><label class="lbl">Plate number</label><input type="text" data-f="plate_number" autocapitalize="characters" autocomplete="off" maxlength="10"><div class="err"></div></div>
       <div class="field"><label class="lbl">State</label><select data-f="plate_state" data-states data-optional></select><div class="err"></div></div>
     </div>
-    <div class="field"><label class="lbl">VIN <span class="hint">(optional if you have the plate)</span></label>
+    <div class="field"><label class="lbl">VIN <span class="hint">(filled from the sticker photo)</span></label>
       <input type="text" data-f="vin" autocapitalize="characters" autocomplete="off" maxlength="20"><div class="err"></div></div>
     <div class="row">
       <div class="field" style="flex:.8"><label class="lbl">Year</label><input type="number" data-f="year" inputmode="numeric" min="1981"><div class="err"></div></div>
@@ -465,6 +469,7 @@ function renderList(kind){
         item[f] = v; save(); clearErr(el); el.closest(".field").classList.remove("prefilled");
         if (f === "clean_record" && v === false) showErrors({[`drivers.${i}.clean_record`]: NOT_CLEAN});
         if (kind === "drivers") updateYearsNote(card, item);
+        if (f === "vin") item._vin_source = "";
       });
     });
     $$("[data-photo]", card).forEach(ph => setupPhoto(ph, kind, i));
@@ -494,7 +499,7 @@ const NOT_CLEAN = "Sorry, we can only quote drivers with no accidents, tickets o
 function removeItem(kind, i){
   S[kind].splice(i, 1);
   // Re-key photos so indexes stay aligned with the list.
-  const prefixes = kind === "drivers" ? ["license_front_", "license_back_"] : ["plate_"];
+  const prefixes = kind === "drivers" ? ["license_front_", "license_back_"] : ["plate_", "vin_"];
   prefixes.forEach(p => { for (let j = i; j < MAX; j++) { if (photos[p + (j + 1)]) photos[p + j] = photos[p + (j + 1)]; else delete photos[p + j]; } });
   save(); renderList(kind);
 }
@@ -509,10 +514,12 @@ function setupPhoto(ph, kind, i){
     const file = input.files[0]; if (!file) return;
     ph.setAttribute("aria-busy", "true");
     let barcode = "";
-    if (ph.dataset.photo === "license_back") barcode = await detectBarcode(file);
+    if (ph.dataset.photo === "license_back") barcode = await detectBarcode(file, ["pdf417"]);
+    if (ph.dataset.photo === "vin") barcode = await detectBarcode(file, ["code_39", "code_128", "data_matrix", "qr_code"]);
     const blob = await shrink(file);
     photos[key] = blob; showThumb(ph, blob); ph.removeAttribute("aria-busy");
     if (kind === "drivers") scanLicense(i, ph.dataset.photo, barcode);
+    if (ph.dataset.photo === "vin") scanVin(i, barcode);
   });
 }
 function showThumb(ph, blob){
@@ -534,17 +541,34 @@ async function shrink(file, maxSide = 2000){
     return await new Promise(r => c.toBlob(b => r(b || file), "image/jpeg", 0.85));
   } catch { return file; }
 }
-// Decode the PDF417 barcode in the browser where supported (Chrome on
-// Android/macOS). Elsewhere the server tries, then the AI read of the front.
-async function detectBarcode(file){
+// Decode barcodes in the browser where supported (Chrome on Android/macOS):
+// PDF417 on the license, Code 39/128 or Data Matrix on VIN stickers.
+// Elsewhere the server tries, then the AI read.
+async function detectBarcode(file, wanted){
   try {
     if (!("BarcodeDetector" in window)) return "";
-    const fmts = await BarcodeDetector.getSupportedFormats();
-    if (!fmts.includes("pdf417")) return "";
+    const fmts = (await BarcodeDetector.getSupportedFormats()).filter(f => wanted.includes(f));
+    if (!fmts.length) return "";
     const bmp = await createImageBitmap(file);
-    const codes = await new BarcodeDetector({formats: ["pdf417"]}).detect(bmp);
-    return codes[0]?.rawValue || "";
+    const codes = await new BarcodeDetector({formats: fmts}).detect(bmp);
+    return codes.map(c => c.rawValue).join("\n");
   } catch { return ""; }
+}
+
+async function scanVin(i, barcode){
+  const card = $(`[data-vehicle][data-index="${i}"]`), msg = $("[data-vinmsg]", card), v = S.vehicles[i];
+  msg.innerHTML = `<div class="notice busy">Reading the VIN…</div>`;
+  const fd = new FormData();
+  if (barcode) fd.append("barcode", barcode);
+  fd.append("photo", photos[`vin_${i}`], "vin.jpg");
+  let res;
+  try { res = await (await fetch("/api/vin-scan", {method: "POST", body: fd})).json(); }
+  catch { msg.innerHTML = `<div class="notice warn">Couldn't reach the server. You can type the VIN below.</div>`; return; }
+  if (!res.vin) { msg.innerHTML = res.warnings.map(w => `<div class="notice warn">${esc(w)}</div>`).join(""); return; }
+  v.vin = res.vin; v._vin_source = res.source; save();
+  const el = $(`[data-f="vin"]`, card); el.value = res.vin; clearErr(el); el.closest(".field").classList.add("prefilled");
+  msg.innerHTML = [`<div class="notice ok">VIN read from the ${res.source === "barcode" ? "barcode" : "photo"}. Please check it.</div>`]
+    .concat(res.warnings.map(w => `<div class="notice warn">${esc(w)}</div>`)).join("");
 }
 
 async function scanLicense(i, side, barcode){
@@ -673,7 +697,7 @@ function renderReview(){
   S.vehicles.forEach((v, i) => h += card(`Car ${i + 1}`, "vehicles", dl([["Car", `${v.year} ${v.make} ${v.model}`],
     ["Plate", v.plate_number ? `${v.plate_number} ${v.plate_state}` : ""], ["VIN", v.vin], ["Ownership", L(v.ownership)],
     ["Use", L(v.primary_use)], ["Miles / year", v.annual_miles ? Number(v.annual_miles).toLocaleString() : ""],
-    ["Plate photo", photos[`plate_${i}`] ? "Yes" : "No"]])));
+    ["Plate photo", photos[`plate_${i}`] ? "Yes" : "No"], ["VIN photo", photos[`vin_${i}`] ? "Yes" : "No"]])));
   h += card("Address & contact", "address", dl([["Address", `${a.street}${a.unit ? ", " + a.unit : ""}, ${a.city}, ${a.state} ${a.zip}`],
     ["Home", L(a.own_or_rent)], ["Email", S.contact.email], ["Phone", S.contact.phone]]));
   h += card("Current insurance", "prior", p.currently_insured
@@ -711,7 +735,8 @@ $("#nextBtn").onclick = async () => {
 
 function payload(){
   const strip = o => Object.fromEntries(Object.entries(o).filter(([k]) => !k.startsWith("_")));
-  return {contact: S.contact, address: S.address, drivers: S.drivers.map(strip), vehicles: S.vehicles,
+  return {contact: S.contact, address: S.address, drivers: S.drivers.map(strip),
+    vehicles: S.vehicles.map(v => ({...strip(v), vin_read_from: v._vin_source || ""})),
     prior_insurance: S.prior_insurance, coverage: S.coverage, consent: S.consent,
     license_scan: S.drivers.map(d => ({source: d._scanned || null, expires: d._license_expires || "", issued: d._license_issued || ""}))};
 }

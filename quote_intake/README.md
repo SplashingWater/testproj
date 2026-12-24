@@ -23,7 +23,8 @@ Tests: `python3 -m unittest tests.test_quote_intake`
    at 16, can be raised up to 55; years licensed is worked out from it), and whether
    they had any accidents, tickets or DUIs in 3 years (agency rule: clean
    records only, so "yes" stops the quote with a polite message).
-2. **Vehicles**: plate photo, plate or VIN, year/make/model, ownership,
+2. **Vehicles**: plate photo and VIN sticker photo (the VIN is read from its
+   barcode, or by AI, and checked with the VIN check digit), plate or VIN, year/make/model, ownership,
    use, annual miles (pre-filled at 10,000; can be raised, not lowered; agency rule).
 3. **Address & contact**: garaging address defaults to the main driver's
    license address and the user confirms it (or enters another CA address);
@@ -60,7 +61,8 @@ If none work, the user types the details.
 ## API
 
     POST /api/license-scan        multipart: barcode, back, front -> {source, fields, warnings}
-    POST /api/quote-requests      multipart: data (JSON) + license_front_N, license_back_N, plate_N
+    POST /api/vin-scan            multipart: barcode, photo -> {source, vin, warnings}
+    POST /api/quote-requests      multipart: data (JSON) + license_front_N, license_back_N, plate_N, vin_N
     GET  /api/quote-requests      list
     GET  /api/quote-requests/<id> one record
     GET  /api/quote-requests/<id>/photos/<file>

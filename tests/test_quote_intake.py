@@ -179,6 +179,37 @@ class LicenseTests(unittest.TestCase):
         self.assertIsNone(r["fields"])
 
 
+class VinTests(unittest.TestCase):
+    GOOD = "1HGCM82633A004352"  # valid check digit
+
+    def test_check_digit(self):
+        from quote_intake import vin
+        self.assertTrue(vin.check_digit_ok(self.GOOD))
+        self.assertFalse(vin.check_digit_ok("1HGCM82634A004352"))
+        self.assertFalse(vin.check_digit_ok("short"))
+
+    def test_find_vin_in_barcode_text(self):
+        from quote_intake import vin
+        self.assertEqual(vin.find_vin("I" + self.GOOD), self.GOOD)  # Code 39 import prefix
+        self.assertEqual(vin.find_vin("junk " + self.GOOD + " more"), self.GOOD)
+        self.assertEqual(vin.find_vin("1HGCM82634A004352"), "")
+
+    def test_scan(self):
+        from quote_intake import vin
+        r = vin.scan(barcode_text=self.GOOD)
+        self.assertEqual((r["source"], r["vin"]), ("barcode", self.GOOD))
+        self.assertEqual(vin.scan(barcode_text="", photo=JPEG)["vin"], "")
+
+    def test_schema_checks_vin(self):
+        v = dict(valid()["vehicles"][0], vin=self.GOOD, vin_read_from="barcode")
+        out = schema.normalize(valid(vehicles=[v]), today=TODAY)
+        self.assertEqual(out["vehicles"][0]["vin_read_from"], "barcode")
+        v = dict(v, vin="1HGCM82634A004352")
+        with self.assertRaises(schema.ValidationError) as cm:
+            schema.normalize(valid(vehicles=[v]), today=TODAY)
+        self.assertIn("vehicles.0.vin", cm.exception.errors)
+
+
 class StoreTests(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
@@ -200,7 +231,7 @@ class StoreTests(unittest.TestCase):
     def test_purge_photos_after_30_days(self):
         from datetime import datetime, timezone
         rec = schema.normalize(valid(), today=TODAY)
-        old = self.store.create(rec, {"license_front_0": JPEG, "plate_0": JPEG})
+        old = self.store.create(rec, {"license_front_0": JPEG, "plate_0": JPEG, "vin_0": PNG})
         held = self.store.create(schema.normalize(valid(), today=TODAY), {"plate_0": JPEG})
         path = os.path.join(self.dir, held["id"], "record.json")
         data = json.load(open(path))
@@ -212,6 +243,7 @@ class StoreTests(unittest.TestCase):
         after = self.store.get(old["id"])
         self.assertEqual(after["photos"], [])
         self.assertNotIn("plate_photo", after["vehicles"][0])
+        self.assertNotIn("vin_photo", after["vehicles"][0])
         self.assertEqual(sorted(os.listdir(os.path.join(self.dir, old["id"]))), ["record.json"])
         self.assertEqual(len(self.store.get(held["id"])["photos"]), 1)
 
@@ -287,11 +319,13 @@ class ServerTests(unittest.TestCase):
         data = valid(coverage={"package": "premium",
                                "effective_date": (date.today() + timedelta(days=3)).isoformat()})
         status, body = self.post("/api/quote-requests", {"data": json.dumps(data)},
-                                 {"license_front_0": JPEG, "license_back_0": JPEG, "plate_0": JPEG})
+                                 {"license_front_0": JPEG, "license_back_0": JPEG, "plate_0": JPEG,
+                                  "vin_0": JPEG})
         self.assertEqual(status, 201, body)
         with urllib.request.urlopen(f"{self.base}/api/quote-requests/{body['id']}") as r:
             rec = json.load(r)
-        self.assertEqual(len(rec["photos"]), 3)
+        self.assertEqual(len(rec["photos"]), 4)
+        self.assertEqual(rec["vehicles"][0]["vin_photo"], "vin_0.jpg")
         self.assertEqual(rec["coverage"]["bodily_injury"], "250/500")
         with urllib.request.urlopen(
                 f"{self.base}/api/quote-requests/{body['id']}/photos/plate_0.jpg") as r:
@@ -301,6 +335,10 @@ class ServerTests(unittest.TestCase):
         status, body = self.post("/api/quote-requests", {"data": json.dumps({"consent": True})}, {})
         self.assertEqual(status, 422)
         self.assertIn("drivers", body["fields"])
+
+    def test_vin_scan_endpoint(self):
+        status, body = self.post("/api/vin-scan", {"barcode": "I1HGCM82633A004352"}, {"photo": JPEG})
+        self.assertEqual((status, body["vin"]), (200, "1HGCM82633A004352"))
 
     def test_license_scan_endpoint(self):
         status, body = self.post("/api/license-scan", {"barcode": AAMVA}, {"back": JPEG})

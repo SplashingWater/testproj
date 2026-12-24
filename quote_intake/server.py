@@ -7,6 +7,8 @@ Routes
   GET  /                               intake form
   POST /api/license-scan               multipart: "barcode" text and/or
                                        "back"/"front" photos -> driver fields
+  POST /api/vin-scan                   multipart: "barcode" text and/or
+                                       "photo" of the VIN sticker -> vin
   POST /api/quote-requests             multipart: "data" (JSON) + photo files
   GET  /api/quote-requests             list saved requests (summary)
   GET  /api/quote-requests/<id>        one saved request
@@ -26,7 +28,7 @@ from email.parser import BytesParser
 from email.policy import HTTP
 from urllib.parse import urlparse
 
-from . import license
+from . import license, vin
 from .schema import ValidationError, normalize
 from .storage import MAX_PHOTO_BYTES, PhotoError, QuoteStore, sniff_image
 
@@ -129,6 +131,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         route = urlparse(self.path).path.rstrip("/")
         if route == "/api/license-scan":
             return self._license_scan()
+        if route == "/api/vin-scan":
+            return self._vin_scan()
         if route != "/api/quote-requests":
             return self._json(404, {"error": "Not found"})
         try:
@@ -190,6 +194,30 @@ class Handler(http.server.BaseHTTPRequestHandler):
                               back=files.get("back"), front=files.get("front"),
                               front_mime=front_mime)
         return self._json(200, result)
+
+
+    def _vin_scan(self):
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            length = -1
+        if not 0 < length <= MAX_PHOTO_BYTES + 65536:
+            return self._json(413 if length > 0 else 400, {"error": "Bad upload size"})
+        ctype = self.headers.get("Content-Type", "")
+        if not ctype.startswith("multipart/form-data"):
+            return self._json(415, {"error": "Send multipart/form-data"})
+        try:
+            fields, files = parse_multipart(ctype, self.rfile.read(length))
+        except ValueError:
+            return self._json(400, {"error": "Could not read the upload"})
+        photo, mime = files.get("photo"), "image/jpeg"
+        if photo:
+            kind = sniff_image(photo)
+            if not kind:
+                return self._json(422, {"error": "The VIN photo is not an image"})
+            mime = kind[1]
+        return self._json(200, vin.scan(barcode_text=fields.get("barcode", "")[:500],
+                                        photo=photo, mime=mime))
 
 
 def render_notice(md):

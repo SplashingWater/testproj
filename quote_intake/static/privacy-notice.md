@@ -13,7 +13,7 @@ Candor Insurance Services (California license 0M47039) is an insurance agency th
 - **Identity and contact details:** name, date of birth, home address, phone number and email address.
 - **Driver's license information:** license number, issue and expiration dates, license class and restrictions, and the photos of your license you upload, including the barcode on the back.
 - **Driving history:** the age you were first licensed, and your confirmation that you have had no accidents or traffic violations in the last three years.
-- **Vehicle information:** the photo of your license plate you upload, the plate number and state, the vehicle identification number (VIN), year, make, model, where the vehicle is kept (garaging ZIP code), and estimated annual mileage.
+- **Vehicle information:** the photos of your license plate and VIN sticker you upload, the plate number and state, the vehicle identification number (VIN), year, make, model, where the vehicle is kept (garaging ZIP code), and estimated annual mileage.
 - **Coverage choices:** the limits, deductibles and options you select, and the quotes we give you.
 - **Payment information:** your credit card number, expiration date, security code and billing address, used only to pay your premium to the insurance company.
 - **App and device information:** your IP address, browser type, and the date and time of your visits, collected automatically for security and to keep the app working.
@@ -26,7 +26,7 @@ Most information comes from you, through the app and the photos you upload. We m
 
 - **Other people on the policy,** such as a spouse or household member who adds you as a driver.
 - **Vehicle data services,** which look up a VIN and vehicle details from a license plate number.
-- **Technology providers** that read the text and barcode on your license photo for us.
+- **Technology providers** that read the text and barcodes on your license and VIN photos for us.
 - **Insurance companies we represent,** which may order your motor vehicle record, claims history (such as a CLUE report) or similar reports when they decide whether to insure you and at what price.
 - **Insurance-support organizations and consumer reporting agencies** that prepare those reports. Information in a report from an insurance-support organization may be kept by that organization and disclosed to others.
 
@@ -45,7 +45,7 @@ We do not use pretext interviews or other investigative techniques.
 We do not sell your personal information, and we do not share it with other companies for their own marketing. California law allows us to disclose personal information without your prior authorization in limited cases. As a regular business practice, we may disclose it:
 
 - **To insurance companies and their agents,** to quote, underwrite, issue and service your policy, and to prevent fraud or misrepresentation.
-- **To service providers that work for us,** such as app hosting, license and plate data services, payment card processing, and email, only as needed for an insurance function and only if they agree to keep it confidential.
+- **To service providers that work for us,** such as app hosting, license, plate and VIN data services, payment card processing, and email, only as needed for an insurance function and only if they agree to keep it confidential.
 - **To insurance regulators,** such as the California Department of Insurance.
 - **To law enforcement or other government authorities** when the law requires it.
 - **For actuarial or research studies,** only in a form that does not identify you.
@@ -67,7 +67,7 @@ These rights cover information collected for an insurance transaction, not infor
 Only Candor Insurance Services staff who need your information to quote or service your policy can see it. We use encryption in transit and at rest, access controls, and service providers bound by confidentiality agreements.
 
 - **Payment cards:** stored only in a secure payment vault, never in our app's records. We use your card only to pay the premium to the insurance company you chose, and we delete the security code and full card number as soon as that payment is made.
-- **License and plate photos:** used to read your details, then deleted within 30 days after your quote unless the insurance company asks for a copy.
+- **License, plate and VIN photos:** used to read your details, then deleted within 30 days after your quote unless the insurance company asks for a copy.
 - **Quote and policy records:** kept as long as California law requires insurance agencies to keep them, then securely destroyed.
 
 If we learn of a breach that affects your personal information, we will notify you as California law requires.

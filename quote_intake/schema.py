@@ -11,6 +11,8 @@ we map real carrier quote forms.
 
 import re
 from datetime import date, datetime
+
+from .vin import check_digit_ok as vin_check_digit_ok
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 US_STATES = {
@@ -270,10 +272,15 @@ def normalize(raw, today=None):
                                         rv.get("annual_miles") or DEFAULT_ANNUAL_MILES,
                                         MIN_ANNUAL_MILES, 100000),
         }
-        # GUESS: VIN is optional now (we may decode it from the plate later),
-        # but if given it must look like a real 17-character VIN.
+        # VIN is optional for a quote (MOTER needs it before issuing), but if
+        # given it must be a real VIN. The check digit catches most typos.
+        src = _s(rv.get("vin_read_from"))
+        v["vin_read_from"] = src if v["vin"] and src in ("barcode", "photo_ai") else (
+            "typed" if v["vin"] else "")
         if v["vin"] and not VIN_RE.match(v["vin"]):
             c.errors[f"{p}.vin"] = "VIN is 17 letters/numbers (no I, O or Q)"
+        elif v["vin"] and not vin_check_digit_ok(v["vin"]):
+            c.errors[f"{p}.vin"] = "That VIN doesn't check out. Please compare it with the sticker"
         if v["plate_number"] and not PLATE_RE.match(v["plate_number"]):
             c.errors[f"{p}.plate_number"] = "Up to 8 letters, numbers or dashes"
         if not v["vin"] and not v["plate_number"]:
