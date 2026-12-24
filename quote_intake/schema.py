@@ -47,6 +47,10 @@ MARITAL = {"single", "married", "divorced", "widowed", "separated", "domestic_pa
 OWNERSHIP = {"own", "finance", "lease"}
 USES = {"commute", "pleasure", "business", "rideshare"}
 OWN_RENT = {"own", "rent", "other"}
+# "How long have you had this vehicle?" (MOTER's choices). The form estimates
+# it from the model year (Min, 2026-12-24); the customer can correct it.
+TENURE = {"lt_1_month", "1_5_months", "6_12_months", "1_2_years", "3_4_years",
+          "5_plus_years", "unknown"}
 
 # GUESS: limit menus follow the common split-limit tiers in $1,000s.
 BI_LIMITS = {"30/60", "50/100", "100/300", "250/500", "500/500"}
@@ -267,6 +271,7 @@ def normalize(raw, today=None):
             "plate_state": c.choice(f"{p}.plate_state", _s(rv.get("plate_state")).upper(),
                                     US_STATES, required=False),
             "ownership": c.choice(f"{p}.ownership", _s(rv.get("ownership")), OWNERSHIP),
+            "tenure": c.choice(f"{p}.tenure", _s(rv.get("tenure")), TENURE),
             "primary_use": c.choice(f"{p}.primary_use", _s(rv.get("primary_use")), USES),
             "annual_miles": c.int_range(f"{p}.annual_miles",
                                         rv.get("annual_miles") or DEFAULT_ANNUAL_MILES,

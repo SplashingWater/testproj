@@ -16,6 +16,9 @@ Tests: `python3 -m unittest tests.test_quote_intake`
 
 ## Flow
 
+0. **Two quick questions** (top of the first screen): any accidents, tickets
+   or DUIs in 3 years ("Yes" declines the quote), and whether the cars are
+   paid off, financed or leased (applied to each car, changeable per car).
 1. **Drivers**: photo of the back of each license (PDF417 barcode) and the
    front. The barcode fills name, date of birth, license number and state,
    and the main driver's address. The user checks and edits, then answers
@@ -25,7 +28,9 @@ Tests: `python3 -m unittest tests.test_quote_intake`
    records only, so "yes" stops the quote with a polite message).
 2. **Vehicles**: plate photo and VIN sticker photo (the VIN is read from its
    barcode, or by AI, and checked with the VIN check digit), plate or VIN, year/make/model, ownership,
-   use, annual miles (pre-filled at 10,000; can be raised, not lowered; agency rule).
+   how long they've had it (estimated from the model year,
+   under a year = 6-12 months; editable), use (defaults to commute), annual
+   miles (pre-filled at 10,000; can be raised, not lowered; agency rule).
 3. **Address & contact**: garaging address defaults to the main driver's
    license address and the user confirms it (or enters another CA address);
    email, phone.

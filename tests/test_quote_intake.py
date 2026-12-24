@@ -31,7 +31,7 @@ def valid(**over):
                      "marital_status": "married", "license_number": "d123 4562",
                      "license_state": "CA", "clean_record": True}],
         "vehicles": [{"year": "2021", "make": "Toyota", "model": "Camry",
-                      "plate_number": "8abc123", "plate_state": "CA", "ownership": "own",
+                      "plate_number": "8abc123", "plate_state": "CA", "ownership": "own", "tenure": "3_4_years",
                       "primary_use": "commute"}],
         "prior_insurance": {"currently_insured": True, "carrier": "GEICO",
                             "years_with_carrier": "4", "bodily_injury_limits": "50/100"},
