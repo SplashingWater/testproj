@@ -72,8 +72,8 @@ Keep it on localhost or a private network until auth is added.
 
 The short version of the privacy notice shows at the top of the first
 screen, and the full notice is served at `/privacy` from
-`static/privacy-notice.md` (a draft pending counsel review: fill in the
-bracketed items before going live). To match it, the server deletes license
+`static/privacy-notice.md` (a draft pending counsel review; effective
+January 1, 2027). Keep it in step with the project's master copy. To match it, the server deletes license
 and plate photos 30 days after the quote request unless the record has
 `"photo_hold": true` (for when a carrier asks for a copy). Card numbers are
 not collected by this form.

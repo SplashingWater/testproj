@@ -1,6 +1,6 @@
 # Candor Insurance Services privacy notice
 
-DRAFT, pending counsel review. Fill in the [bracketed] items before use.
+DRAFT, pending counsel review.
 
 ## Who we are
 
@@ -67,7 +67,7 @@ These rights cover information collected for an insurance transaction, not infor
 Only Candor Insurance Services staff who need your information to quote or service your policy can see it. We use encryption in transit and at rest, access controls, and service providers bound by confidentiality agreements.
 
 - **Payment cards:** stored only in a secure payment vault, never in our app's records. We use your card only to pay the premium to the insurance company you chose, and we delete the security code and full card number as soon as that payment is made.
-- **License and plate photos:** used to read your details, then deleted within [30] days after your quote unless the insurance company asks for a copy.
+- **License and plate photos:** used to read your details, then deleted within 30 days after your quote unless the insurance company asks for a copy.
 - **Quote and policy records:** kept as long as California law requires insurance agencies to keep them, then securely destroyed.
 
 If we learn of a breach that affects your personal information, we will notify you as California law requires.
@@ -75,9 +75,9 @@ If we learn of a breach that affects your personal information, we will notify y
 ## Contact us
 
 Candor Insurance Services, California license 0M47039
-[Mailing address]
-[Phone number] · [Email address]
+2820 Irongate Pl, Thousand Oaks, CA 91362
+(800) 888-8424 · info@candorins.com
 
 Send requests to see or correct your information to the address above. We may update this notice; if we make a material change, we will tell you before it takes effect. We will also give you a copy of this notice at least once a year while you are our customer.
 
-Effective date: [date]
+Effective date: January 1, 2027
