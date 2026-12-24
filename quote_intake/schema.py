@@ -42,7 +42,8 @@ CA_DL_RE = re.compile(r"^[A-Z]\d{7}$")
 MAX_DRIVERS = 6
 MAX_VEHICLES = 6
 
-RELATIONSHIPS = {"self", "spouse", "child", "parent", "other_relative", "other"}
+# Family households only (Min, 2026-12-24), so no unrelated "other".
+RELATIONSHIPS = {"self", "spouse", "child", "parent", "other_relative"}
 MARITAL = {"single", "married", "divorced", "widowed", "separated", "domestic_partner"}
 OWNERSHIP = {"own", "finance", "lease"}
 USES = {"commute", "pleasure", "business", "rideshare"}
@@ -257,6 +258,19 @@ def normalize(raw, today=None):
                     d["years_licensed"] = age - d["age_first_licensed"]
         drivers.append(d)
 
+    # Household rules (Min, 2026-12-24): married or registered domestic
+    # partners need the spouse's license too; only family households.
+    if drivers:
+        spouses = sum(1 for d in drivers[1:] if d["relationship"] == "spouse")
+        if drivers[0]["marital_status"] in ("married", "domestic_partner") and spouses == 0:
+            c.errors["drivers"] = "Please add your spouse or partner as a driver"
+        if spouses > 1:
+            c.errors["drivers"] = "Only one driver can be your spouse or partner"
+    if raw.get("family_household") is not True:
+        c.errors["family_household"] = (
+            "We can only quote families who live together right now"
+            if raw.get("family_household") is False else "Please answer")
+
     # What the license scan found, so carriers/reviewers know which fields
     # came off the card and which the user typed.
     scans = raw.get("license_scan") if isinstance(raw.get("license_scan"), list) else []
@@ -404,6 +418,7 @@ def normalize(raw, today=None):
         "drivers": drivers,
         "vehicles": vehicles,
         "other_claims": other_claims,
+        "family_household": True,
         "prior_insurance": prior,
         "coverage": coverage,
         "consent": consent,

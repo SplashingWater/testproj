@@ -113,7 +113,14 @@ nav.footer .back{flex:0 0 96px}
     <a href="/privacy" target="_blank" rel="noopener">Read the full privacy notice</a>.
   </div>
   <div class="card" id="screenCard">
-    <h3>Three quick questions</h3>
+    <h3>A few quick questions</h3>
+    <div class="field"><label class="lbl" for="screen_marital">Are you married?</label>
+      <select id="screen_marital" name="screen.marital"><option value="">Choose…</option><option value="single">Single</option>
+        <option value="married">Married</option><option value="domestic_partner">Registered domestic partner</option>
+        <option value="divorced">Divorced</option><option value="separated">Separated</option><option value="widowed">Widowed</option></select>
+      <div class="hint" style="font-size:13px;margin-top:4px" id="spouseHint"></div><div class="err"></div></div>
+    <div class="field"><span class="lbl">Are all the drivers family members who live with you?</span>
+      <div class="seg" data-radio="screen.family" data-opts="yes:Yes|no:No"></div><div class="err"></div></div>
     <div class="field"><span class="lbl">Has anyone who will drive had a car accident, ticket or DUI in the last 3 years?</span>
       <div class="hint" style="font-size:13px;margin:-2px 0 6px">Don't count hail or weather damage, theft, vandalism, fire or glass damage. We'll ask about those later.</div>
       <div class="seg" data-radio="screen.incidents" data-opts="no:No, none|yes:Yes"></div><div class="err"></div></div>
@@ -318,9 +325,9 @@ nav.footer .back{flex:0 0 96px}
     </div>
     <div class="field" data-relfield><label class="lbl">Relationship to you</label>
       <select data-f="relationship"><option value="">Choose…</option><option value="spouse">Spouse / partner</option>
-        <option value="child">Child</option><option value="parent">Parent</option><option value="other_relative">Other relative</option>
-        <option value="other">Other</option></select><div class="err"></div></div>
-    <div class="field"><label class="lbl">Marital status</label>
+        <option value="child">Child</option><option value="parent">Parent</option><option value="other_relative">Other relative</option></select>
+      <div class="hint" style="font-size:13px;margin-top:4px" data-relhint></div><div class="err"></div></div>
+    <div class="field" data-maritalfield><label class="lbl">Marital status</label>
       <select data-f="marital_status"><option value="">Choose…</option><option value="single">Single</option>
         <option value="married">Married</option><option value="domestic_partner">Domestic partner</option>
         <option value="divorced">Divorced</option><option value="separated">Separated</option><option value="widowed">Widowed</option></select><div class="err"></div></div>
@@ -403,12 +410,13 @@ let S = JSON.parse(sessionStorage.getItem("quoteIntake") || "null") || {
   coverage: {package:"",bodily_injury:"100/300",property_damage:"100",uninsured_motorist:"match_bi",medical_payments:"5000",
     comprehensive_deductible:"500",collision_deductible:"500",rental:true,roadside:true,effective_date:defaultEff()},
   consent: false, _addrFromLicense: false, _licenseAddr: null,
-  screen: {incidents: null, ownership: "", license_valid: null},
+  screen: {incidents: null, ownership: "", license_valid: null, marital: "", family: null},
   other_claims: {any: null, items: []},
 };
 S.screen ||= {incidents: null, ownership: ""};
 S.other_claims ||= {any: null, items: []};
 if (!("license_valid" in S.screen)) S.screen.license_valid = null;
+if (!("marital" in S.screen)) Object.assign(S.screen, {marital: "", family: null});
 const photos = {};   // "license_front_0" -> Blob
 const save = () => sessionStorage.setItem("quoteIntake", JSON.stringify(S));
 
@@ -442,7 +450,7 @@ function bindStatic(){
   });
   togglePrior(); toggleCustom(); toggleGarage();
 }
-const BOOL_RADIOS = ["prior_insurance.currently_insured", "address.garaging_same_as_license", "screen.incidents", "screen.license_valid", "other_claims.any"];
+const BOOL_RADIOS = ["prior_insurance.currently_insured", "address.garaging_same_as_license", "screen.incidents", "screen.license_valid", "other_claims.any", "screen.family"];
 // Agency rule: garaging defaults to the main driver's license address and
 // the user confirms it. Without a license address they just type it.
 function toggleGarage(){
@@ -475,6 +483,8 @@ $("#form").addEventListener("input", e => {
     if (v && !S.other_claims.items.length) S.other_claims.items.push(blankClaim());
     save(); renderClaims(); return;
   }
+  if (el.name === "screen.marital") { applyMarital(v); return; }
+  if (el.name === "screen.family" && v === false) showErrors({"screen.family": NOT_FAMILY});
   if (el.name === "screen.license_valid") {
     // Agency rule: valid license with no expiry, suspension or revocation in 3 years.
     S.drivers.forEach(d => d.license_valid_3yr = v); save();
@@ -507,7 +517,7 @@ function renderList(kind){
       ? (i === 0 ? "You (main driver)" : `Driver ${i + 1}`) : `Car ${i + 1}`;
     $("[data-remove]", card).classList.toggle("hidden", list.length === 1);
     $("[data-remove]", card).onclick = () => { removeItem(kind, i); };
-    if (kind === "drivers" && i === 0) $("[data-relfield]", card).remove();
+    if (kind === "drivers" && i === 0) { $("[data-relfield]", card).remove(); $("[data-maritalfield]", card).remove(); }
     $$("select[data-states]", card).forEach(fillStates);
     $$("[data-f]", card).forEach(el => {
       const f = el.dataset.f;
@@ -523,6 +533,8 @@ function renderList(kind){
         if (kind === "drivers") updateYearsNote(card, item);
         if (f === "vin") item._vin_source = "";
         if (f === "tenure") item._tenureTouched = true;
+        if (f === "relationship") { item._relTouched = true; $("[data-relhint]", card) && ($("[data-relhint]", card).textContent = ""); }
+        if (kind === "drivers" && f === "date_of_birth") { if (i === 0) S.drivers.forEach((_, j) => suggestRelationship(j)); else suggestRelationship(i); }
         if (f === "anti_theft") item._antiTouched = true;
         if (f === "year" && !item._antiTouched) {
           // Agency rule (Min, 2026-12-24): 2023 or newer starts on Yes, older on No.
@@ -565,6 +577,42 @@ function tenureFromYear(y){
   return d < 1 ? "6_12_months" : d <= 2 ? "1_2_years" : d <= 4 ? "3_4_years" : "5_plus_years";
 }
 // Agency rule: clean-record drivers only. Say so right away, kindly.
+const NOT_FAMILY = "Sorry, right now we can only quote families who live together.";
+const NO_SPOUSE_LICENSE = "If your spouse or partner doesn't have a license, please call us at (800) 888-8424 and we'll help.";
+const isMarried = m => m === "married" || m === "domestic_partner";
+// Agency rule (Min, 2026-12-24): marital status is asked up front. Married
+// (or registered domestic partner) means two licenses: yours and your spouse's.
+function applyMarital(m){
+  S.drivers[0].marital_status = m;
+  if (isMarried(m)) {
+    let sp = S.drivers.findIndex((d, i) => i > 0 && d.relationship === "spouse");
+    if (sp < 0) {
+      sp = S.drivers.length === 1 ? 1 : S.drivers.findIndex((d, i) => i > 0 && !d.relationship);
+      if (sp < 0 || sp >= S.drivers.length) { S.drivers.push({...blankDriver(), clean_record: S.screen.incidents == null ? null : !S.screen.incidents, license_valid_3yr: S.screen.license_valid}); sp = S.drivers.length - 1; }
+      S.drivers[sp].relationship = "spouse"; S.drivers[sp]._relTouched = true;
+    }
+    S.drivers[sp].marital_status = m;
+  }
+  save(); renderList("drivers"); updateSpouseHint();
+}
+function updateSpouseHint(){
+  $("#spouseHint").textContent = isMarried(S.screen.marital)
+    ? "We've added a spot for your spouse or partner below. Please add their license too. " + NO_SPOUSE_LICENSE : "";
+}
+// With more than two drivers, guess each one's relationship from the birth
+// dates (16+ years younger = child, 16+ years older = parent). The customer
+// confirms it, since ages can't tell a child from another relative.
+function suggestRelationship(i){
+  const d = S.drivers[i], me = S.drivers[0];
+  if (i === 0 || d._relTouched || !d.date_of_birth || !me.date_of_birth) return;
+  const gap = (new Date(d.date_of_birth) - new Date(me.date_of_birth)) / (365.25 * 864e5);
+  const guess = gap >= 16 ? "child" : gap <= -16 ? "parent" : "";
+  if (!guess) return;
+  d.relationship = guess; d._relGuessed = true; save();
+  const card = $(`[data-driver][data-index="${i}"]`); if (!card) return;
+  const el = $(`[data-f="relationship"]`, card); el.value = guess; clearErr(el);
+  $("[data-relhint]", card).textContent = "Guessed from the birth dates. Please check it.";
+}
 const NOT_VALID = "Sorry, we can only quote drivers whose license has been valid, with no expiration, suspension or revocation, for the last 3 years.";
 const NOT_CLEAN = "Sorry, we can only quote drivers with no accidents, tickets or DUIs in the last 3 years right now.";
 function removeItem(kind, i){
@@ -668,6 +716,7 @@ async function scanLicense(i, side, barcode){
     const el = $(`[data-f="${k}"]`, card); el.value = f[k]; el.closest(".field").classList.add("prefilled"); clearErr(el);
   });
   updateYearsNote(card, d);
+  if (i === 0) S.drivers.forEach((_, j) => suggestRelationship(j)); else suggestRelationship(i);
   d._scanned = res.source; d._license_expires = f.license_expires || ""; d._license_issued = f.license_issued || "";
   // Main driver's license address is a good first guess for garaging address.
   if (i === 0 && f.address && f.address.zip) {
@@ -737,6 +786,12 @@ function validateStep(step){
     if (S.screen.incidents == null) e["screen.incidents"] = "Please answer";
     else if (S.screen.incidents) e["screen.incidents"] = NOT_CLEAN;
     if (!S.screen.ownership) e["screen.ownership"] = "Please answer";
+    req(e, "screen.marital", S.screen.marital, "Please answer");
+    if (S.screen.family == null) e["screen.family"] = "Please answer";
+    else if (!S.screen.family) e["screen.family"] = NOT_FAMILY;
+    const spouses = S.drivers.filter((d, i) => i > 0 && d.relationship === "spouse").length;
+    if (isMarried(S.screen.marital) && spouses === 0) e["screen.marital"] = "Please add your spouse or partner as a driver. " + NO_SPOUSE_LICENSE;
+    if (spouses > 1) e["screen.marital"] = "Only one driver can be your spouse or partner";
     if (S.screen.license_valid == null) e["screen.license_valid"] = "Please answer";
     else if (!S.screen.license_valid) e["screen.license_valid"] = NOT_VALID;
   }
@@ -846,6 +901,7 @@ function payload(){
   return {contact: S.contact, address: S.address, drivers: S.drivers.map(strip),
     vehicles: S.vehicles.map(v => ({...strip(v), vin_read_from: v._vin_source || ""})),
     prior_insurance: S.prior_insurance, coverage: S.coverage, consent: S.consent,
+    family_household: S.screen.family === true,
     other_claims: {any: S.other_claims.any === true, items: S.other_claims.any ? S.other_claims.items : []},
     license_scan: S.drivers.map(d => ({source: d._scanned || null, expires: d._license_expires || "", issued: d._license_issued || ""}))};
 }

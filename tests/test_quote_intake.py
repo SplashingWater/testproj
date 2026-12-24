@@ -24,11 +24,12 @@ AAMVA = ("@\n\x1e\rANSI 636014090102DL00410279ZC03200024DLDAQD1234562\nDCSSAMPLE
 
 def valid(**over):
     r = {
+        "family_household": True,
         "contact": {"email": "Pat@Example.com", "phone": "(916) 555-0100"},
         "address": {"street": "123 Main St", "city": "Sacramento", "state": "ca",
                     "zip": "95822", "own_or_rent": "own", "years_at_address": "3"},
         "drivers": [{"first_name": "Pat", "last_name": "Lee", "date_of_birth": "1990-06-20",
-                     "marital_status": "married", "license_number": "d123 4562",
+                     "marital_status": "single", "license_number": "d123 4562",
                      "license_state": "CA", "clean_record": True,
                      "license_valid_3yr": True, "gender": "female"}],
         "vehicles": [{"year": "2021", "make": "Toyota", "model": "Camry",
@@ -109,6 +110,22 @@ class SchemaTests(unittest.TestCase):
                          ("30/60", "15"))
         self.assertEqual(out["drivers"][0]["gender"], "female")
         self.assertEqual(out["drivers"][0]["license_type"], "operator_personal_auto")
+
+    def test_household_rules(self):
+        def errs(r):
+            with self.assertRaises(schema.ValidationError) as cm:
+                schema.normalize(r, today=TODAY)
+            return cm.exception.errors
+        self.assertIn("family_household", errs(valid(family_household=False)))
+        r = valid(); r["drivers"][0]["marital_status"] = "married"
+        self.assertIn("drivers", errs(r))
+        spouse = dict(r["drivers"][0], first_name="Sam", relationship="spouse",
+                      license_number="D7654321", date_of_birth="1991-02-03")
+        r["drivers"].append(spouse)
+        out = schema.normalize(r, today=TODAY)
+        self.assertTrue(out["family_household"])
+        r["drivers"][1]["relationship"] = "other"
+        self.assertIn("drivers.1.relationship", errs(r))
 
     def test_weather_theft_glass_claims_dont_decline(self):
         claims = {"any": True, "items": [{"type": "theft_vandalism_fire", "when": "1_2yrs",
