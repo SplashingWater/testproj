@@ -113,9 +113,11 @@ nav.footer .back{flex:0 0 96px}
     <a href="/privacy" target="_blank" rel="noopener">Read the full privacy notice</a>.
   </div>
   <div class="card" id="screenCard">
-    <h3>Two quick questions</h3>
+    <h3>Three quick questions</h3>
     <div class="field"><span class="lbl">Has anyone who will drive had an accident, ticket or DUI in the last 3 years?</span>
       <div class="seg" data-radio="screen.incidents" data-opts="no:No, none|yes:Yes"></div><div class="err"></div></div>
+    <div class="field"><span class="lbl">Does every driver have a valid license that hasn't been expired, suspended or revoked in the last 3 years?</span>
+      <div class="seg" data-radio="screen.license_valid" data-opts="yes:Yes|no:No"></div><div class="err"></div></div>
     <div class="field"><span class="lbl">Are your cars paid off, financed or leased?</span>
       <div class="seg" data-radio="screen.ownership" data-opts="own:Paid off|finance:Financed|lease:Leased"></div>
       <div class="hint" style="font-size:13px;margin-top:4px">If your cars differ, you can change each one later.</div><div class="err"></div></div>
@@ -298,6 +300,8 @@ nav.footer .back{flex:0 0 96px}
         <div class="field"><label class="lbl">First name</label><input type="text" data-f="first_name" autocomplete="off"><div class="err"></div></div>
         <div class="field"><label class="lbl">Last name</label><input type="text" data-f="last_name" autocomplete="off"><div class="err"></div></div>
       </div>
+      <div class="field"><label class="lbl">Gender <span class="hint">(as shown on the license; some insurers require it)</span></label>
+        <select data-f="gender"><option value="">Choose…</option><option value="female">Female</option><option value="male">Male</option></select><div class="err"></div></div>
       <div class="field"><label class="lbl">Date of birth</label><input type="date" data-f="date_of_birth"><div class="err"></div></div>
       <div class="row">
         <div class="field" style="flex:1.4"><label class="lbl">License number</label><input type="text" data-f="license_number" autocapitalize="characters" autocomplete="off"><div class="err"></div></div>
@@ -377,7 +381,7 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 // Kept in sessionStorage (cleared when the tab closes) so a reload doesn't
 // lose answers. Photos stay in memory only.
 const blankDriver = () => ({first_name:"",last_name:"",date_of_birth:"",marital_status:"",relationship:"",
-  license_number:"",license_state:"CA",age_first_licensed:"16",clean_record:null,_scanned:false});
+  license_number:"",license_state:"CA",age_first_licensed:"16",gender:"",clean_record:null,license_valid_3yr:null,_scanned:false});
 const blankVehicle = (own = "") => ({year:"",make:"",model:"",vin:"",plate_number:"",plate_state:"",ownership:own,primary_use:"commute",annual_miles:"10000",tenure:"",anti_theft:""});
 // Agency rule (Min, 2026-12-24): coverage starts today unless changed.
 const defaultEff = () => iso(new Date());
@@ -391,9 +395,10 @@ let S = JSON.parse(sessionStorage.getItem("quoteIntake") || "null") || {
   coverage: {package:"",bodily_injury:"100/300",property_damage:"100",uninsured_motorist:"match_bi",medical_payments:"5000",
     comprehensive_deductible:"500",collision_deductible:"500",rental:true,roadside:true,effective_date:defaultEff()},
   consent: false, _addrFromLicense: false, _licenseAddr: null,
-  screen: {incidents: null, ownership: ""},
+  screen: {incidents: null, ownership: "", license_valid: null},
 };
 S.screen ||= {incidents: null, ownership: ""};
+if (!("license_valid" in S.screen)) S.screen.license_valid = null;
 const photos = {};   // "license_front_0" -> Blob
 const save = () => sessionStorage.setItem("quoteIntake", JSON.stringify(S));
 
@@ -427,7 +432,7 @@ function bindStatic(){
   });
   togglePrior(); toggleCustom(); toggleGarage();
 }
-const BOOL_RADIOS = ["prior_insurance.currently_insured", "address.garaging_same_as_license", "screen.incidents"];
+const BOOL_RADIOS = ["prior_insurance.currently_insured", "address.garaging_same_as_license", "screen.incidents", "screen.license_valid"];
 // Agency rule: garaging defaults to the main driver's license address and
 // the user confirms it. Without a license address they just type it.
 function toggleGarage(){
@@ -455,6 +460,11 @@ $("#form").addEventListener("input", e => {
     // Agency rule: clean records only. The answer covers every driver.
     S.drivers.forEach(d => d.clean_record = !v); save();
     if (v) showErrors({"screen.incidents": NOT_CLEAN});
+  }
+  if (el.name === "screen.license_valid") {
+    // Agency rule: valid license with no expiry, suspension or revocation in 3 years.
+    S.drivers.forEach(d => d.license_valid_3yr = v); save();
+    if (!v) showErrors({"screen.license_valid": NOT_VALID});
   }
   if (el.name === "screen.ownership") {
     // Up-front answer applies to every car; each car can still be changed.
@@ -541,6 +551,7 @@ function tenureFromYear(y){
   return d < 1 ? "6_12_months" : d <= 2 ? "1_2_years" : d <= 4 ? "3_4_years" : "5_plus_years";
 }
 // Agency rule: clean-record drivers only. Say so right away, kindly.
+const NOT_VALID = "Sorry, we can only quote drivers whose license has been valid, with no expiration, suspension or revocation, for the last 3 years.";
 const NOT_CLEAN = "Sorry, we can only quote drivers with no accidents, tickets or DUIs in the last 3 years right now.";
 function removeItem(kind, i){
   S[kind].splice(i, 1);
@@ -549,7 +560,7 @@ function removeItem(kind, i){
   prefixes.forEach(p => { for (let j = i; j < MAX; j++) { if (photos[p + (j + 1)]) photos[p + j] = photos[p + (j + 1)]; else delete photos[p + j]; } });
   save(); renderList(kind);
 }
-$("#addDriver").onclick = () => { S.drivers.push({...blankDriver(), clean_record: S.screen.incidents == null ? null : !S.screen.incidents}); save(); renderList("drivers"); $$("[data-driver]").at(-1).scrollIntoView({behavior:"smooth"}); };
+$("#addDriver").onclick = () => { S.drivers.push({...blankDriver(), clean_record: S.screen.incidents == null ? null : !S.screen.incidents, license_valid_3yr: S.screen.license_valid}); save(); renderList("drivers"); $$("[data-driver]").at(-1).scrollIntoView({behavior:"smooth"}); };
 $("#addVehicle").onclick = () => { S.vehicles.push(blankVehicle(S.screen.ownership)); save(); renderList("vehicles"); $$("[data-vehicle]").at(-1).scrollIntoView({behavior:"smooth"}); };
 
 // ─── Photos ────────────────────────────────────────────────────────────────
@@ -637,7 +648,7 @@ async function scanLicense(i, side, barcode){
     msg.innerHTML = `<div class="notice warn">We couldn't read it. ${tip}</div>`; return;
   }
   const f = res.fields;
-  ["first_name","last_name","date_of_birth","license_number","license_state"].forEach(k => {
+  ["first_name","last_name","date_of_birth","gender","license_number","license_state"].forEach(k => {
     if (!f[k]) return;
     d[k] = f[k];
     const el = $(`[data-f="${k}"]`, card); el.value = f[k]; el.closest(".field").classList.add("prefilled"); clearErr(el);
@@ -689,9 +700,11 @@ function validateStep(step){
     if (S.screen.incidents == null) e["screen.incidents"] = "Please answer";
     else if (S.screen.incidents) e["screen.incidents"] = NOT_CLEAN;
     if (!S.screen.ownership) e["screen.ownership"] = "Please answer";
+    if (S.screen.license_valid == null) e["screen.license_valid"] = "Please answer";
+    else if (!S.screen.license_valid) e["screen.license_valid"] = NOT_VALID;
   }
   if (step === "drivers") S.drivers.forEach((d, i) => {
-    ["first_name","last_name","date_of_birth","license_number","license_state","marital_status","age_first_licensed"].forEach(k => req(e, `drivers.${i}.${k}`, d[k]));
+    ["first_name","last_name","date_of_birth","license_number","license_state","gender","marital_status","age_first_licensed"].forEach(k => req(e, `drivers.${i}.${k}`, d[k]));
     const afl = Number(d.age_first_licensed), age = ageOn(d.date_of_birth);
     if (d.age_first_licensed !== "" && (afl < 16 || afl > 55)) e[`drivers.${i}.age_first_licensed`] = "Enter an age from 16 to 55";
     else if (d.age_first_licensed !== "" && age != null && afl > age) e[`drivers.${i}.age_first_licensed`] = "Can't be older than the driver is now";
@@ -739,7 +752,7 @@ function renderReview(){
   let h = "";
   S.drivers.forEach((d, i) => {
     const ph = ["license_front","license_back"].filter(k => photos[`${k}_${i}`]).length;
-    h += card(i === 0 ? "You" : `Driver ${i + 1}`, "drivers", dl([["Name", `${d.first_name} ${d.last_name}`], ["Born", d.date_of_birth],
+    h += card(i === 0 ? "You" : `Driver ${i + 1}`, "drivers", dl([["Name", `${d.first_name} ${d.last_name}`], ["Gender", d.gender === "male" ? "Male" : d.gender === "female" ? "Female" : ""], ["Born", d.date_of_birth],
       ["License", `${d.license_number} (${d.license_state})`], ["Marital status", d.marital_status], i ? ["Relationship", d.relationship] : ["", ""],
       ["Years licensed", yearsLicensed(d)], ["Accidents, tickets, DUIs (3 yrs)", d.clean_record ? "None" : "Yes"], ["License photos", `${ph} of 2`]]));
   });

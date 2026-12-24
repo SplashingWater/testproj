@@ -49,6 +49,13 @@ USES = {"commute", "pleasure", "business", "rideshare"}
 OWN_RENT = {"own", "rent", "other"}
 ANTI_THEFT_FROM_YEAR = 2023
 
+# Gender as on the license, Male/Female only (what MOTER accepts). Required by
+# some carriers' applications; never used for price (barred in California).
+GENDERS = {"male", "female"}
+# Every driver's license must be valid and not expired, suspended or revoked
+# in the last 3 years (Min, 2026-12-24); "no" declines the quote.
+LICENSE_TYPE = "operator_personal_auto"
+
 # "How long have you had this vehicle?" (MOTER's choices). The form estimates
 # it from the model year (Min, 2026-12-24); the customer can correct it.
 TENURE = {"lt_1_month", "1_5_months", "6_12_months", "1_2_years", "3_4_years",
@@ -201,6 +208,9 @@ def normalize(raw, today=None):
             "last_name": c.req(f"{p}.last_name", _s(rd.get("last_name"))),
             "date_of_birth": _s(rd.get("date_of_birth")),
             "marital_status": c.choice(f"{p}.marital_status", _s(rd.get("marital_status")), MARITAL),
+            "gender": c.choice(f"{p}.gender", _s(rd.get("gender")), GENDERS),
+            "license_type": LICENSE_TYPE,
+            "license_valid_3yr": rd.get("license_valid_3yr") is True,
             "relationship": c.choice(f"{p}.relationship",
                                      "self" if i == 0 else _s(rd.get("relationship")),
                                      RELATIONSHIPS),
@@ -222,6 +232,10 @@ def normalize(raw, today=None):
         }
         if d["license_state"] == "CA" and d["license_number"] and not CA_DL_RE.match(d["license_number"]):
             c.errors[f"{p}.license_number"] = "CA license numbers are 1 letter and 7 digits"
+        if rd.get("license_valid_3yr") is not True:
+            c.errors[f"{p}.license_valid_3yr"] = (
+                "We can only quote drivers whose license has been valid for the last 3 years"
+                if rd.get("license_valid_3yr") is False else "Please answer")
         if rd.get("clean_record") is not True:
             c.errors[f"{p}.clean_record"] = (
                 "We can only quote drivers with no accidents or violations right now"

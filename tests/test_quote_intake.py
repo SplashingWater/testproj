@@ -29,7 +29,8 @@ def valid(**over):
                     "zip": "95822", "own_or_rent": "own", "years_at_address": "3"},
         "drivers": [{"first_name": "Pat", "last_name": "Lee", "date_of_birth": "1990-06-20",
                      "marital_status": "married", "license_number": "d123 4562",
-                     "license_state": "CA", "clean_record": True}],
+                     "license_state": "CA", "clean_record": True,
+                     "license_valid_3yr": True, "gender": "female"}],
         "vehicles": [{"year": "2021", "make": "Toyota", "model": "Camry",
                       "plate_number": "8abc123", "plate_state": "CA", "ownership": "own", "tenure": "3_4_years",
                       "primary_use": "commute"}],
@@ -106,7 +107,18 @@ class SchemaTests(unittest.TestCase):
                                                "effective_date": TODAY.isoformat()}), today=TODAY)
         self.assertEqual((out["coverage"]["bodily_injury"], out["coverage"]["property_damage"]),
                          ("30/60", "15"))
-        self.assertNotIn("gender", out["drivers"][0])
+        self.assertEqual(out["drivers"][0]["gender"], "female")
+        self.assertEqual(out["drivers"][0]["license_type"], "operator_personal_auto")
+
+    def test_license_must_be_valid_3_years(self):
+        d = dict(valid()["drivers"][0], license_valid_3yr=False)
+        with self.assertRaises(schema.ValidationError) as cm:
+            schema.normalize(valid(drivers=[d]), today=TODAY)
+        self.assertIn("valid", cm.exception.errors["drivers.0.license_valid_3yr"])
+        d = dict(valid()["drivers"][0], gender="")
+        with self.assertRaises(schema.ValidationError) as cm:
+            schema.normalize(valid(drivers=[d]), today=TODAY)
+        self.assertIn("drivers.0.gender", cm.exception.errors)
 
     def test_clean_record_and_assumed_miles(self):
         out = schema.normalize(valid(), today=TODAY)
@@ -156,7 +168,7 @@ class LicenseTests(unittest.TestCase):
         f = license.parse_aamva(AAMVA)
         self.assertEqual((f["first_name"], f["middle_name"], f["last_name"]), ("John", "", "Sample"))
         self.assertEqual(f["date_of_birth"], "1990-06-20")
-        self.assertNotIn("gender", f)
+        self.assertEqual(f["gender"], "male")
         self.assertEqual(f["license_number"], "D1234562")
         self.assertEqual(f["license_state"], "CA")
         self.assertEqual(f["license_expires"], "2028-06-20")

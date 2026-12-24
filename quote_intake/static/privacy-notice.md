@@ -11,14 +11,14 @@ Candor Insurance Services (California license 0M47039) is an insurance agency th
 ## Information we collect
 
 - **Identity and contact details:** name, date of birth, home address, phone number and email address.
-- **Driver's license information:** license number, issue and expiration dates, license class and restrictions, and the photos of your license you upload, including the barcode on the back.
+- **Driver's license information:** license number, gender as shown on the license, license status, issue and expiration dates, license class and restrictions, and the photos of your license you upload, including the barcode on the back.
 - **Driving history:** the age you were first licensed, and your confirmation that you have had no accidents or traffic violations in the last three years.
 - **Vehicle information:** the photos of your license plate and VIN sticker you upload, the plate number and state, the vehicle identification number (VIN), year, make, model, where the vehicle is kept (garaging ZIP code), and estimated annual mileage.
 - **Coverage choices:** the limits, deductibles and options you select, and the quotes we give you.
 - **Payment information:** your credit card number, expiration date, security code and billing address, used only to pay your premium to the insurance company.
 - **App and device information:** your IP address, browser type, and the date and time of your visits, collected automatically for security and to keep the app working.
 
-We do not ask for or collect your Social Security number, health information, or gender.
+We do not ask for or collect your Social Security number or health information. We record your gender as shown on your license only because some insurance companies require it on the application; we never use it to set your price.
 
 ## Where we get it
 

@@ -16,7 +16,8 @@ Tests: `python3 -m unittest tests.test_quote_intake`
 
 ## Flow
 
-0. **Two quick questions** (top of the first screen): any accidents, tickets
+0. **Three quick questions** (top of the first screen): every driver's license
+   valid with no expiry, suspension or revocation in 3 years ("No" declines), any accidents, tickets
    or DUIs in 3 years ("Yes" declines the quote), and whether the cars are
    paid off, financed or leased (applied to each car, changeable per car).
 1. **Drivers**: photo of the back of each license (PDF417 barcode) and the
@@ -42,7 +43,9 @@ Tests: `python3 -m unittest tests.test_quote_intake`
 ## California rules built in
 
 - Garaging address must be in CA (CA ZIP check). `schema.SUPPORTED_STATES`.
-- Gender is not asked and is not read from the license (barred as a CA
+- Gender is read from the license (Male/Female, customer confirms) only
+  because some carriers' applications require it; it is never used for
+  price (barred as a CA
   rating factor). Credit is not collected.
 - CA minimum liability is 30/60/15 (since 2025-01-01).
 - CA license numbers are checked as 1 letter + 7 digits.

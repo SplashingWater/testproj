@@ -20,8 +20,10 @@ from datetime import date
 
 # ─── AAMVA barcode parsing ────────────────────────────────────────────────────
 
-# Sex on the card is deliberately not read: California bars it as a rating
-# factor, so we don't collect it.
+# Sex as recorded on the card (AAMVA DBC: 1 male, 2 female, 9 not specified).
+# Some carriers require it on the application. California bars it as a
+# rating factor, so it is collected only to pass on, never to price.
+_SEX = {"1": "male", "2": "female", "M": "male", "F": "female"}
 
 def _aamva_date(text, country):
     digits = re.sub(r"\D", "", text or "")
@@ -88,6 +90,7 @@ def parse_aamva(text):
         "middle_name": middle.title(),
         "last_name": last.title(),
         "date_of_birth": _aamva_date(elems.get("DBB"), country),
+        "gender": _SEX.get((elems.get("DBC") or "")[:1].upper(), ""),
         "license_number": re.sub(r"\s", "", elems["DAQ"]).upper(),
         "license_state": _issuer_state(text) or (elems.get("DAJ") or "").upper()[:2],
         "license_issued": _aamva_date(elems.get("DBD"), country),
@@ -132,6 +135,8 @@ _FRONT_SCHEMA = {
         "middle_name": {"type": "string"},
         "last_name": {"type": "string"},
         "date_of_birth": {"type": "string", "description": "YYYY-MM-DD or empty"},
+        "gender": {"type": "string", "enum": ["male", "female", ""],
+                   "description": "The SEX field as printed (M or F), or empty"},
         "license_number": {"type": "string"},
         "license_state": {"type": "string", "description": "2-letter issuing state or empty"},
         "license_issued": {"type": "string", "description": "YYYY-MM-DD or empty"},
@@ -143,7 +148,7 @@ _FRONT_SCHEMA = {
         "unreadable_fields": {"type": "array", "items": {"type": "string"}},
     },
     "required": ["is_driver_license", "first_name", "middle_name", "last_name",
-                 "date_of_birth", "license_number", "license_state",
+                 "date_of_birth", "gender", "license_number", "license_state",
                  "license_issued", "license_expires", "street", "city", "state",
                  "zip", "unreadable_fields"],
     "additionalProperties": False,
@@ -204,6 +209,7 @@ def read_front_with_ai(image_bytes, mime):
         "middle_name": data["middle_name"].title(),
         "last_name": data["last_name"].title(),
         "date_of_birth": data["date_of_birth"],
+        "gender": data["gender"],
         "license_number": re.sub(r"\s", "", data["license_number"]).upper(),
         "license_state": data["license_state"].upper()[:2],
         "license_issued": data["license_issued"],
