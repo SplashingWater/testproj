@@ -114,11 +114,6 @@ nav.footer .back{flex:0 0 96px}
   </div>
   <div class="card" id="screenCard">
     <h3>A few quick questions</h3>
-    <div class="field"><label class="lbl" for="screen_marital">Are you married?</label>
-      <select id="screen_marital" name="screen.marital"><option value="">Choose…</option><option value="single">Single</option>
-        <option value="married">Married</option><option value="domestic_partner">Registered domestic partner</option>
-        <option value="divorced">Divorced</option><option value="separated">Separated</option><option value="widowed">Widowed</option></select>
-      <div class="hint" style="font-size:13px;margin-top:4px" id="spouseHint"></div><div class="err"></div></div>
     <div class="field"><span class="lbl">Are all the drivers family members who live with you?</span>
       <div class="seg" data-radio="screen.family" data-opts="yes:Yes|no:No"></div><div class="err"></div></div>
     <div class="field"><span class="lbl">Has anyone who will drive had a car accident, ticket or DUI in the last 3 years?</span>
@@ -132,6 +127,13 @@ nav.footer .back{flex:0 0 96px}
   </div>
   <div id="drivers"></div>
   <button type="button" class="btn btn-add" id="addDriver">+ Add another driver</button>
+  <div class="card" id="householdCard" style="margin-top:14px">
+    <div class="field" style="margin:0"><label class="lbl" for="screen_marital">Marital status</label>
+      <select id="screen_marital" name="screen.marital"><option value="">Choose…</option><option value="single">Single</option>
+        <option value="married">Married</option><option value="domestic_partner">Registered domestic partner</option>
+        <option value="divorced">Divorced</option><option value="separated">Separated</option><option value="widowed">Widowed</option></select>
+      <div class="hint" style="font-size:13px;margin-top:4px" id="spouseHint"></div><div class="err"></div></div>
+  </div>
 </section>
 
 <!-- 2. Vehicles -->
@@ -483,7 +485,7 @@ $("#form").addEventListener("input", e => {
     if (v && !S.other_claims.items.length) S.other_claims.items.push(blankClaim());
     save(); renderClaims(); return;
   }
-  if (el.name === "screen.marital") { applyMarital(v); return; }
+  if (el.name === "screen.marital") { S.screen._maritalTouched = true; applyMarital(v); return; }
   if (el.name === "screen.family" && v === false) showErrors({"screen.family": NOT_FAMILY});
   if (el.name === "screen.license_valid") {
     // Agency rule: valid license with no expiry, suspension or revocation in 3 years.
@@ -567,7 +569,7 @@ function yearsLicensed(d){
 }
 function updateYearsNote(card, d){
   const y = yearsLicensed(d);
-  $("[data-yearsnote]", card).textContent = `We assume 16. Change it if you got your license later.${y !== "" ? ` That's ${y} years licensed.` : ""}`;
+  $("[data-yearsnote]", card).textContent = `We assume 16. Change it if you got your license later.${y !== "" ? ` That's ${y} year${y === "1" ? "" : "s"} licensed.` : ""}`;
 }
 // Agency rule (Min, 2026-12-24): time owned is estimated from today's year
 // minus the model year; under a year counts as 6-12 months.
@@ -595,9 +597,20 @@ function applyMarital(m){
   }
   save(); renderList("drivers"); updateSpouseHint();
 }
+// Licenses come first (Min, 2026-12-24). Until the customer picks one,
+// marital status follows the driver count: one = Single, two = Married
+// (the second driver becomes the spouse), more = keep the current answer.
+function autoMarital(){
+  if (S.screen._maritalTouched) return;
+  const n = S.drivers.length, r1 = S.drivers[1]?.relationship;
+  let m = n === 1 ? "single" : n === 2 ? "married" : S.screen.marital;
+  if (n === 2 && r1 && r1 !== "spouse") m = "";
+  if (m === S.screen.marital) return;
+  S.screen.marital = m; $("#screen_marital").value = m; applyMarital(m);
+}
 function updateSpouseHint(){
   $("#spouseHint").textContent = isMarried(S.screen.marital)
-    ? "We've added a spot for your spouse or partner below. Please add their license too. " + NO_SPOUSE_LICENSE : "";
+    ? "Your spouse or partner needs to be one of the drivers above, with their license. " + NO_SPOUSE_LICENSE : "";
 }
 // With more than two drivers, guess each one's relationship from the birth
 // dates (16+ years younger = child, 16+ years older = parent). The customer
@@ -620,9 +633,9 @@ function removeItem(kind, i){
   // Re-key photos so indexes stay aligned with the list.
   const prefixes = kind === "drivers" ? ["license_front_", "license_back_"] : ["plate_", "vin_"];
   prefixes.forEach(p => { for (let j = i; j < MAX; j++) { if (photos[p + (j + 1)]) photos[p + j] = photos[p + (j + 1)]; else delete photos[p + j]; } });
-  save(); renderList(kind);
+  save(); renderList(kind); if (kind === "drivers") autoMarital();
 }
-$("#addDriver").onclick = () => { S.drivers.push({...blankDriver(), clean_record: S.screen.incidents == null ? null : !S.screen.incidents, license_valid_3yr: S.screen.license_valid}); save(); renderList("drivers"); $$("[data-driver]").at(-1).scrollIntoView({behavior:"smooth"}); };
+$("#addDriver").onclick = () => { S.drivers.push({...blankDriver(), clean_record: S.screen.incidents == null ? null : !S.screen.incidents, license_valid_3yr: S.screen.license_valid}); save(); renderList("drivers"); autoMarital(); $$("[data-driver]").at(-1).scrollIntoView({behavior:"smooth"}); };
 $("#addVehicle").onclick = () => { S.vehicles.push(blankVehicle(S.screen.ownership)); save(); renderList("vehicles"); $$("[data-vehicle]").at(-1).scrollIntoView({behavior:"smooth"}); };
 
 // ─── Photos ────────────────────────────────────────────────────────────────
@@ -933,7 +946,7 @@ async function submit(){
 // ─── Start ─────────────────────────────────────────────────────────────────
 $("#cv_eff").min = iso(new Date());
 const maxEff = new Date(); maxEff.setDate(maxEff.getDate() + 60); $("#cv_eff").max = iso(maxEff);
-renderList("drivers"); renderList("vehicles"); bindStatic(); renderClaims();
+renderList("drivers"); renderList("vehicles"); bindStatic(); renderClaims(); autoMarital(); updateSpouseHint();
 go(S.step === STEPS.indexOf("done") ? 0 : S.step);
 </script>
 </body>

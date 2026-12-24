@@ -33,11 +33,13 @@ Tests: `python3 -m unittest tests.test_quote_intake`
    under a year = 6-12 months; editable), use (defaults to commute), annual
    anti-theft device (Yes for model year 2023+, else No; customer can change), miles
    (pre-filled at 10,000; can be raised, not lowered; agency rule).
-   Household (asked up front): marital status, and whether all drivers are
-   family living together ("No" stops the quote). Married or registered
-   domestic partner adds a spouse driver and requires their license. Other
-   drivers' relationship is guessed from birth dates (16+ years younger =
-   child, older = parent) for the customer to confirm. No "other" relationship.
+   Household: licenses first, then marital status below the drivers. It
+   starts on Single with one driver and Married with two (second driver set
+   as spouse); the customer can change it. Married or registered domestic
+   partner requires the spouse's license. Up front: are all drivers family
+   living together ("No" stops the quote). With 3+ drivers the customer picks
+   each one's relationship to the primary insured, pre-filled from birth
+   dates (16+ years younger = child, older = parent). No "other" relationship.
    Then: any hail/weather, theft/vandalism/fire or glass claims in 3 years
    (type, when, paid over $1,000). These never decline the quote.
 3. **Address & contact**: garaging address defaults to the main driver's
