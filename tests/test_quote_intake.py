@@ -53,6 +53,9 @@ class SchemaTests(unittest.TestCase):
         self.assertEqual(out["drivers"][0]["relationship"], "self")
         self.assertEqual(out["drivers"][0]["license_read_from"], "typed")
         self.assertEqual(out["vehicles"][0]["plate_number"], "8ABC123")
+        self.assertTrue(out["vehicles"][0]["anti_theft"])
+        v = dict(valid()["vehicles"][0], anti_theft="no")
+        self.assertFalse(schema.normalize(valid(vehicles=[v]), today=TODAY)["vehicles"][0]["anti_theft"])
         self.assertEqual(out["coverage"]["bodily_injury"], "100/300")
 
     def test_errors_are_keyed_by_field(self):

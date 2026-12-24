@@ -350,6 +350,9 @@ nav.footer .back{flex:0 0 96px}
     <div class="field"><label class="lbl">Is it paid off?</label>
       <select data-f="ownership"><option value="">Choose…</option><option value="own">Paid off</option>
         <option value="finance">Financed (making loan payments)</option><option value="lease">Leased</option></select><div class="err"></div></div>
+    <div class="field"><label class="lbl">Anti-theft device?</label>
+      <select data-f="anti_theft"><option value="yes">Yes</option><option value="no">No</option></select>
+      <div class="hint" style="font-size:13px;margin-top:4px">Built-in tracking such as OnStar, FordPass Connect or Toyota Connected Services. Change to No if your car doesn't have it.</div><div class="err"></div></div>
     <div class="field"><label class="lbl">Main use</label>
       <select data-f="primary_use"><option value="commute">Commuting to work or school</option>
         <option value="pleasure">Personal errands</option><option value="business">Business</option>
@@ -375,7 +378,7 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 // lose answers. Photos stay in memory only.
 const blankDriver = () => ({first_name:"",last_name:"",date_of_birth:"",marital_status:"",relationship:"",
   license_number:"",license_state:"CA",age_first_licensed:"16",clean_record:null,_scanned:false});
-const blankVehicle = (own = "") => ({year:"",make:"",model:"",vin:"",plate_number:"",plate_state:"",ownership:own,primary_use:"commute",annual_miles:"10000",tenure:""});
+const blankVehicle = (own = "") => ({year:"",make:"",model:"",vin:"",plate_number:"",plate_state:"",ownership:own,primary_use:"commute",annual_miles:"10000",tenure:"",anti_theft:"yes"});
 // Agency rule (Min, 2026-12-24): coverage starts today unless changed.
 const defaultEff = () => iso(new Date());
 function iso(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
@@ -391,6 +394,7 @@ let S = JSON.parse(sessionStorage.getItem("quoteIntake") || "null") || {
   screen: {incidents: null, ownership: ""},
 };
 S.screen ||= {incidents: null, ownership: ""};
+S.vehicles.forEach(v => { if (!v.anti_theft) v.anti_theft = "yes"; });
 const photos = {};   // "license_front_0" -> Blob
 const save = () => sessionStorage.setItem("quoteIntake", JSON.stringify(S));
 
@@ -690,7 +694,7 @@ function validateStep(step){
     if (d.license_state === "CA" && d.license_number && !/^[A-Z]\d{7}$/.test(d.license_number)) e[`drivers.${i}.license_number`] = "CA license numbers are 1 letter and 7 digits";
   });
   if (step === "vehicles") S.vehicles.forEach((v, i) => {
-    ["year","make","model","tenure","ownership","primary_use","annual_miles"].forEach(k => req(e, `vehicles.${i}.${k}`, v[k]));
+    ["year","make","model","tenure","ownership","anti_theft","primary_use","annual_miles"].forEach(k => req(e, `vehicles.${i}.${k}`, v[k]));
     if (!v.vin && !v.plate_number) e[`vehicles.${i}.plate_number`] = "Enter the plate or the VIN";
     if (v.annual_miles !== "" && Number(v.annual_miles) < 10000) e[`vehicles.${i}.annual_miles`] = "Miles per year can't be less than 10,000";
   });
@@ -737,7 +741,7 @@ function renderReview(){
   S.vehicles.forEach((v, i) => h += card(`Car ${i + 1}`, "vehicles", dl([["Car", `${v.year} ${v.make} ${v.model}`],
     ["Plate", v.plate_number ? `${v.plate_number} ${v.plate_state}` : ""], ["VIN", v.vin], ["Ownership", L(v.ownership)],
     ["Use", L(v.primary_use)], ["Miles / year", v.annual_miles ? Number(v.annual_miles).toLocaleString() : ""],
-    ["Plate photo", photos[`plate_${i}`] ? "Yes" : "No"], ["VIN photo", photos[`vin_${i}`] ? "Yes" : "No"]])));
+    ["Plate photo", photos[`plate_${i}`] ? "Yes" : "No"], ["Anti-theft device", v.anti_theft === "no" ? "No" : "Yes"], ["VIN photo", photos[`vin_${i}`] ? "Yes" : "No"]])));
   h += card("Address & contact", "address", dl([["Address", `${a.street}${a.unit ? ", " + a.unit : ""}, ${a.city}, ${a.state} ${a.zip}`],
     ["Home", L(a.own_or_rent)], ["Email", S.contact.email], ["Phone", S.contact.phone]]));
   h += card("Current insurance", "prior", p.currently_insured
