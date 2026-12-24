@@ -360,7 +360,8 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const blankDriver = () => ({first_name:"",last_name:"",date_of_birth:"",marital_status:"",relationship:"",
   license_number:"",license_state:"CA",age_first_licensed:"16",clean_record:null,_scanned:false});
 const blankVehicle = () => ({year:"",make:"",model:"",vin:"",plate_number:"",plate_state:"",ownership:"",primary_use:"",annual_miles:"10000"});
-const defaultEff = () => { const d = new Date(); d.setDate(d.getDate() + 1); return iso(d); };
+// Agency rule (Min, 2026-12-24): coverage starts today unless changed.
+const defaultEff = () => iso(new Date());
 function iso(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
 
 let S = JSON.parse(sessionStorage.getItem("quoteIntake") || "null") || {

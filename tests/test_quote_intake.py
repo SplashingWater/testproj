@@ -128,6 +128,11 @@ class SchemaTests(unittest.TestCase):
                 schema.normalize(valid(drivers=[d]), today=TODAY)
             self.assertIn("drivers.0.age_first_licensed", cm.exception.errors)
 
+    def test_start_today_in_california(self):
+        out = schema.normalize(valid(coverage={"package": "standard",
+                                               "effective_date": schema.california_today().isoformat()}))
+        self.assertEqual(out["coverage"]["effective_date"], schema.california_today().isoformat())
+
     def test_effective_date_window(self):
         with self.assertRaises(schema.ValidationError) as cm:
             schema.normalize(valid(coverage={"package": "standard",

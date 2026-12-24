@@ -10,7 +10,8 @@ we map real carrier quote forms.
 """
 
 import re
-from datetime import date
+from datetime import date, datetime
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 US_STATES = {
     "AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "DC", "FL", "GA", "HI", "ID",
@@ -76,6 +77,15 @@ VIN_RE = re.compile(r"^[A-HJ-NPR-Z0-9]{17}$")
 PLATE_RE = re.compile(r"^[A-Z0-9 \-]{1,8}$")
 
 
+def california_today():
+    """Today's date in California, so a same-day start date isn't rejected
+    as past when the server clock runs on UTC (after 4 PM Pacific)."""
+    try:
+        return datetime.now(ZoneInfo("America/Los_Angeles")).date()
+    except ZoneInfoNotFoundError:
+        return date.today()
+
+
 class ValidationError(Exception):
     def __init__(self, errors):
         super().__init__("; ".join(f"{k}: {v}" for k, v in errors.items()))
@@ -127,7 +137,7 @@ def normalize(raw, today=None):
 
     Raises ValidationError with a {field_path: message} dict on bad input.
     """
-    today = today or date.today()
+    today = today or california_today()
     c = _Checker()
     raw = raw if isinstance(raw, dict) else {}
 
