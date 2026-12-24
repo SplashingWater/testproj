@@ -110,6 +110,18 @@ class SchemaTests(unittest.TestCase):
         self.assertEqual(out["drivers"][0]["gender"], "female")
         self.assertEqual(out["drivers"][0]["license_type"], "operator_personal_auto")
 
+    def test_weather_theft_glass_claims_dont_decline(self):
+        claims = {"any": True, "items": [{"type": "theft_vandalism_fire", "when": "1_2yrs",
+                                          "paid_over_1000": "yes"}]}
+        out = schema.normalize(valid(other_claims=claims), today=TODAY)
+        self.assertEqual(out["other_claims"]["items"][0]["type"], "theft_vandalism_fire")
+        self.assertFalse(schema.normalize(valid(), today=TODAY)["other_claims"]["any"])
+        bad = {"any": True, "items": [{"type": "accident", "when": "", "paid_over_1000": "yes"}]}
+        with self.assertRaises(schema.ValidationError) as cm:
+            schema.normalize(valid(other_claims=bad), today=TODAY)
+        self.assertIn("claims.0.type", cm.exception.errors)
+        self.assertIn("claims.0.when", cm.exception.errors)
+
     def test_license_must_be_valid_3_years(self):
         d = dict(valid()["drivers"][0], license_valid_3yr=False)
         with self.assertRaises(schema.ValidationError) as cm:

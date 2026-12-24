@@ -33,6 +33,8 @@ Tests: `python3 -m unittest tests.test_quote_intake`
    under a year = 6-12 months; editable), use (defaults to commute), annual
    anti-theft device (Yes for model year 2023+, else No; customer can change), miles
    (pre-filled at 10,000; can be raised, not lowered; agency rule).
+   Then: any hail/weather, theft/vandalism/fire or glass claims in 3 years
+   (type, when, paid over $1,000). These never decline the quote.
 3. **Address & contact**: garaging address defaults to the main driver's
    license address and the user confirms it (or enters another CA address);
    email, phone.

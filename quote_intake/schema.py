@@ -48,6 +48,9 @@ OWNERSHIP = {"own", "finance", "lease"}
 USES = {"commute", "pleasure", "business", "rideshare"}
 OWN_RENT = {"own", "rent", "other"}
 ANTI_THEFT_FROM_YEAR = 2023
+# MOTER's categories for non-accident claims and how long ago they happened.
+CLAIM_TYPES = {"weather", "theft_vandalism_fire", "glass"}
+CLAIM_WHEN = {"within_1yr", "1_2yrs", "2_3yrs"}
 
 # Gender as on the license, Male/Female only (what MOTER accepts). Required by
 # some carriers' applications; never used for price (barred in California).
@@ -313,6 +316,23 @@ def normalize(raw, today=None):
             c.errors[f"{p}.vin"] = "Enter the VIN or the license plate"
         vehicles.append(v)
 
+    # Weather, theft/vandalism/fire and glass claims, last 3 years. These do
+    # not decline the quote (Min, 2026-12-24); they are passed to the carrier.
+    roc = raw.get("other_claims") if isinstance(raw.get("other_claims"), dict) else {}
+    other_claims = {"any": roc.get("any") is True, "items": []}
+    if other_claims["any"]:
+        items = roc.get("items") if isinstance(roc.get("items"), list) else []
+        if not items:
+            c.errors["other_claims.any"] = "Tell us about at least one claim, or choose No"
+        for i, rc in enumerate(items[:5]):
+            rc = rc if isinstance(rc, dict) else {}
+            other_claims["items"].append({
+                "type": c.choice(f"claims.{i}.type", _s(rc.get("type")), CLAIM_TYPES),
+                "when": c.choice(f"claims.{i}.when", _s(rc.get("when")), CLAIM_WHEN),
+                "paid_over_1000": c.choice(f"claims.{i}.paid_over_1000",
+                                           _s(rc.get("paid_over_1000")), {"yes", "no", "unknown"}),
+            })
+
     # Prior insurance
     rp = raw.get("prior_insurance") or {}
     insured = bool(rp.get("currently_insured"))
@@ -383,6 +403,7 @@ def normalize(raw, today=None):
         "address": address,
         "drivers": drivers,
         "vehicles": vehicles,
+        "other_claims": other_claims,
         "prior_insurance": prior,
         "coverage": coverage,
         "consent": consent,

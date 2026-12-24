@@ -114,7 +114,8 @@ nav.footer .back{flex:0 0 96px}
   </div>
   <div class="card" id="screenCard">
     <h3>Three quick questions</h3>
-    <div class="field"><span class="lbl">Has anyone who will drive had an accident, ticket or DUI in the last 3 years?</span>
+    <div class="field"><span class="lbl">Has anyone who will drive had a car accident, ticket or DUI in the last 3 years?</span>
+      <div class="hint" style="font-size:13px;margin:-2px 0 6px">Don't count hail or weather damage, theft, vandalism, fire or glass damage. We'll ask about those later.</div>
       <div class="seg" data-radio="screen.incidents" data-opts="no:No, none|yes:Yes"></div><div class="err"></div></div>
     <div class="field"><span class="lbl">Does every driver have a valid license that hasn't been expired, suspended or revoked in the last 3 years?</span>
       <div class="seg" data-radio="screen.license_valid" data-opts="yes:Yes|no:No"></div><div class="err"></div></div>
@@ -132,6 +133,13 @@ nav.footer .back{flex:0 0 96px}
   <p class="lead">Take photos of the license plate and the VIN sticker (inside the driver door frame, or at the bottom of the windshield). We'll fill in the VIN for you to check.</p>
   <div id="vehicles"></div>
   <button type="button" class="btn btn-add" id="addVehicle">+ Add another car</button>
+  <div class="card" id="claimsCard" style="margin-top:14px">
+    <div class="field"><span class="lbl">In the last 3 years, any hail or weather damage, theft, vandalism, fire or glass damage to a car?</span>
+      <div class="hint" style="font-size:13px;margin:-2px 0 6px">This won't stop your quote. Insurers just need to know.</div>
+      <div class="seg" data-radio="other_claims.any" data-opts="no:No|yes:Yes"></div><div class="err"></div></div>
+    <div id="claimsList"></div>
+    <button type="button" class="btn btn-link hidden" id="addClaim">+ Add another</button>
+  </div>
 </section>
 
 <!-- 3. Address + contact -->
@@ -396,8 +404,10 @@ let S = JSON.parse(sessionStorage.getItem("quoteIntake") || "null") || {
     comprehensive_deductible:"500",collision_deductible:"500",rental:true,roadside:true,effective_date:defaultEff()},
   consent: false, _addrFromLicense: false, _licenseAddr: null,
   screen: {incidents: null, ownership: "", license_valid: null},
+  other_claims: {any: null, items: []},
 };
 S.screen ||= {incidents: null, ownership: ""};
+S.other_claims ||= {any: null, items: []};
 if (!("license_valid" in S.screen)) S.screen.license_valid = null;
 const photos = {};   // "license_front_0" -> Blob
 const save = () => sessionStorage.setItem("quoteIntake", JSON.stringify(S));
@@ -432,7 +442,7 @@ function bindStatic(){
   });
   togglePrior(); toggleCustom(); toggleGarage();
 }
-const BOOL_RADIOS = ["prior_insurance.currently_insured", "address.garaging_same_as_license", "screen.incidents", "screen.license_valid"];
+const BOOL_RADIOS = ["prior_insurance.currently_insured", "address.garaging_same_as_license", "screen.incidents", "screen.license_valid", "other_claims.any"];
 // Agency rule: garaging defaults to the main driver's license address and
 // the user confirms it. Without a license address they just type it.
 function toggleGarage(){
@@ -460,6 +470,10 @@ $("#form").addEventListener("input", e => {
     // Agency rule: clean records only. The answer covers every driver.
     S.drivers.forEach(d => d.clean_record = !v); save();
     if (v) showErrors({"screen.incidents": NOT_CLEAN});
+  }
+  if (el.name === "other_claims.any") {
+    if (v && !S.other_claims.items.length) S.other_claims.items.push(blankClaim());
+    save(); renderClaims(); return;
   }
   if (el.name === "screen.license_valid") {
     // Agency rule: valid license with no expiry, suspension or revocation in 3 years.
@@ -684,16 +698,39 @@ function showErrors(errs){
 }
 function fieldFor(path){
   const p = path.split(".");
-  if ((p[0] === "drivers" || p[0] === "vehicles") && p.length === 3)
+  if ((p[0] === "drivers" || p[0] === "vehicles" || p[0] === "claims") && p.length === 3)
     return $(`#${p[0]}_${p[1]}_${p[2]}`);
   if (p[0] === "coverage" && p[1] === "package") return $("#pkgField .pkg input");
   return $(`[name="${path}"]`);
 }
 function stepOf(path){
   const top = path.split(".")[0];
-  return ({screen:"drivers",drivers:"drivers",vehicles:"vehicles",address:"address",contact:"address",prior_insurance:"prior",coverage:"coverage",consent:"review"})[top];
+  return ({screen:"drivers",drivers:"drivers",vehicles:"vehicles",claims:"vehicles",other_claims:"vehicles",address:"address",contact:"address",prior_insurance:"prior",coverage:"coverage",consent:"review"})[top];
 }
 function req(errs, path, v, msg = "Required"){ if (v === "" || v == null) errs[path] = msg; }
+// Agency rule (Min, 2026-12-24): hail, theft and vandalism claims don't
+// decline the quote; collect them for the carrier (MOTER's categories).
+const CLAIM_TYPES = [["weather", "Hail or other weather damage"], ["theft_vandalism_fire", "Theft, vandalism or fire"], ["glass", "Windshield or glass only"]];
+const CLAIM_WHEN = [["within_1yr", "Within the last year"], ["1_2yrs", "1-2 years ago"], ["2_3yrs", "2-3 years ago"]];
+const blankClaim = () => ({type: "", when: "", paid_over_1000: ""});
+function renderClaims(){
+  const box = $("#claimsList"), oc = S.other_claims, show = oc.any === true;
+  box.innerHTML = ""; $("#addClaim").classList.toggle("hidden", !show || oc.items.length >= 5);
+  if (!show) return;
+  const opts = (list, val) => `<option value="">Choose…</option>` + list.map(([v, t]) => `<option value="${v}"${v === val ? " selected" : ""}>${t}</option>`).join("");
+  oc.items.forEach((c, i) => {
+    const div = document.createElement("div");
+    div.style.cssText = "border-top:1px solid var(--border);padding-top:12px;margin-top:12px";
+    div.innerHTML = `<div class="lbl" style="display:flex;justify-content:space-between">Claim ${i + 1}${oc.items.length > 1 ? `<button type="button" class="btn-remove" data-rm>Remove</button>` : ""}</div>
+      <div class="field"><label class="lbl" for="claims_${i}_type">What happened?</label><select id="claims_${i}_type" data-k="type">${opts(CLAIM_TYPES, c.type)}</select><div class="err"></div></div>
+      <div class="field"><label class="lbl" for="claims_${i}_when">When?</label><select id="claims_${i}_when" data-k="when">${opts(CLAIM_WHEN, c.when)}</select><div class="err"></div></div>
+      <div class="field"><label class="lbl" for="claims_${i}_paid_over_1000">Did insurance pay more than $1,000?</label><select id="claims_${i}_paid_over_1000" data-k="paid_over_1000">${opts([["yes", "Yes"], ["no", "No"], ["unknown", "Not sure"]], c.paid_over_1000)}</select><div class="err"></div></div>`;
+    $$("select", div).forEach(sel => sel.addEventListener("input", () => { c[sel.dataset.k] = sel.value; save(); clearErr(sel); }));
+    $("[data-rm]", div)?.addEventListener("click", () => { oc.items.splice(i, 1); save(); renderClaims(); });
+    box.append(div);
+  });
+}
+$("#addClaim").onclick = () => { S.other_claims.items.push(blankClaim()); save(); renderClaims(); };
 function validateStep(step){
   const e = {};
   if (step === "drivers") {
@@ -711,6 +748,11 @@ function validateStep(step){
     if (i > 0) req(e, `drivers.${i}.relationship`, d.relationship);
     if (d.license_state === "CA" && d.license_number && !/^[A-Z]\d{7}$/.test(d.license_number)) e[`drivers.${i}.license_number`] = "CA license numbers are 1 letter and 7 digits";
   });
+  if (step === "vehicles") {
+    if (S.other_claims.any == null) e["other_claims.any"] = "Please answer";
+    else if (S.other_claims.any) S.other_claims.items.forEach((c, i) =>
+      ["type", "when", "paid_over_1000"].forEach(k => req(e, `claims.${i}.${k}`, c[k])));
+  }
   if (step === "vehicles") S.vehicles.forEach((v, i) => {
     ["year","make","model","tenure","ownership","anti_theft","primary_use","annual_miles"].forEach(k => req(e, `vehicles.${i}.${k}`, v[k]));
     if (!v.vin && !v.plate_number) e[`vehicles.${i}.plate_number`] = "Enter the plate or the VIN";
@@ -762,6 +804,10 @@ function renderReview(){
     ["Plate photo", photos[`plate_${i}`] ? "Yes" : "No"], ["Anti-theft device", v.anti_theft === "yes" ? "Yes" : "No"], ["VIN photo", photos[`vin_${i}`] ? "Yes" : "No"]])));
   h += card("Address & contact", "address", dl([["Address", `${a.street}${a.unit ? ", " + a.unit : ""}, ${a.city}, ${a.state} ${a.zip}`],
     ["Home", L(a.own_or_rent)], ["Email", S.contact.email], ["Phone", S.contact.phone]]));
+  const oc = S.other_claims, lbl = (list, v) => (list.find(x => x[0] === v) || ["", v])[1];
+  h += card("Weather, theft & glass claims (3 yrs)", "vehicles", oc.any
+    ? dl(oc.items.map((c, i) => [`Claim ${i + 1}`, `${lbl(CLAIM_TYPES, c.type)}, ${lbl(CLAIM_WHEN, c.when).toLowerCase()}, over $1,000: ${c.paid_over_1000 === "yes" ? "yes" : c.paid_over_1000 === "no" ? "no" : "not sure"}`]))
+    : dl([["Any", "None"]]));
   h += card("Current insurance", "prior", p.currently_insured
     ? dl([["Company", p.carrier], ["Years", p.years_with_carrier], ["Limits", L(p.bodily_injury_limits)], ["Ends", p.expiration_date]])
     : dl([["Insured now", "No"], ["Reason", p.lapse_reason]]));
@@ -800,6 +846,7 @@ function payload(){
   return {contact: S.contact, address: S.address, drivers: S.drivers.map(strip),
     vehicles: S.vehicles.map(v => ({...strip(v), vin_read_from: v._vin_source || ""})),
     prior_insurance: S.prior_insurance, coverage: S.coverage, consent: S.consent,
+    other_claims: {any: S.other_claims.any === true, items: S.other_claims.any ? S.other_claims.items : []},
     license_scan: S.drivers.map(d => ({source: d._scanned || null, expires: d._license_expires || "", issued: d._license_issued || ""}))};
 }
 async function submit(){
@@ -830,7 +877,7 @@ async function submit(){
 // ─── Start ─────────────────────────────────────────────────────────────────
 $("#cv_eff").min = iso(new Date());
 const maxEff = new Date(); maxEff.setDate(maxEff.getDate() + 60); $("#cv_eff").max = iso(maxEff);
-renderList("drivers"); renderList("vehicles"); bindStatic();
+renderList("drivers"); renderList("vehicles"); bindStatic(); renderClaims();
 go(S.step === STEPS.indexOf("done") ? 0 : S.step);
 </script>
 </body>
