@@ -282,7 +282,7 @@ nav.footer .back{flex:0 0 96px}
       <label class="photo" data-photo="license_back"><input type="file" accept="image/*" capture="environment">
         <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><path d="M3 5v14M6 5v14M9 5v14M13 5v14M16 5v14M20 5v14"/></svg>
         <strong>Back of license</strong><span>barcode side</span></label>
-      <label class="photo" data-photo="license_front"><input type="file" accept="image/*" capture="environment">
+      <label class="photo hidden" data-photo="license_front"><input type="file" accept="image/*" capture="environment">
         <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="11" r="2"/><path d="M13 10h5M13 13h4M6 16h5"/></svg>
         <strong>Front of license</strong><span>photo side</span></label>
     </div>
@@ -562,7 +562,7 @@ function renderList(kind){
       });
     });
     $$("[data-photo]", card).forEach(ph => setupPhoto(ph, kind, i));
-    if (kind === "drivers") updateYearsNote(card, item);
+    if (kind === "drivers") { updateYearsNote(card, item); showFront(card, i); }
     box.append(card);
   });
   $(kind === "drivers" ? "#addDriver" : "#addVehicle").classList.toggle("hidden", list.length >= MAX);
@@ -716,6 +716,12 @@ async function scanVin(i, barcode){
     .concat(res.warnings.map(w => `<div class="notice warn">${esc(w)}</div>`)).join("");
 }
 
+// Min (2026-12-25): ask for the back (barcode) first. Ask for the front only
+// when the barcode can't be read, so we collect fewer photos.
+function showFront(card, i){
+  const d = S.drivers[i];
+  $('[data-photo="license_front"]', card).classList.toggle("hidden", !(d._needFront || photos[`license_front_${i}`]));
+}
 async function scanLicense(i, side, barcode){
   const card = $(`[data-driver][data-index="${i}"]`), msg = $("[data-scanmsg]", card);
   const d = S.drivers[i];
@@ -732,8 +738,17 @@ async function scanLicense(i, side, barcode){
   try { res = await (await fetch("/api/license-scan", {method: "POST", body: fd})).json(); }
   catch { msg.innerHTML = `<div class="notice warn">Couldn't reach the server. You can type the details below.</div>`; return; }
   if (!res.fields) {
-    const tip = !back ? "Try a photo of the back (the barcode side)." : !front ? "Try adding the front too, or type the details below." : "Please type the details below.";
-    msg.innerHTML = `<div class="notice warn">We couldn't read it. ${tip}</div>`; return;
+    if (back && !front) { d._needFront = true; save(); showFront(card, i); }
+    const tip = !back ? "We couldn't read it. Try a photo of the back (the barcode side)."
+      : !front ? "We couldn't read the barcode. Add a photo of the front of the license, or type the details below."
+      : "We couldn't read the front either. Please type the details below.";
+    msg.innerHTML = `<div class="notice warn">${tip}</div>`; return;
+  }
+  if (res.source === "barcode" && side === "license_back") {
+    // Barcode worked, so the front isn't needed: don't keep it.
+    d._needFront = false; delete photos[`license_front_${i}`];
+    const fph = $('[data-photo="license_front"]', card); $("img", fph)?.remove(); $(".tag", fph)?.remove(); fph.classList.remove("has-img");
+    showFront(card, i);
   }
   const f = res.fields;
   ["first_name","last_name","date_of_birth","gender","license_number","license_state"].forEach(k => {
@@ -872,10 +887,9 @@ function renderReview(){
   const a = S.address, p = S.prior_insurance, c = S.coverage;
   let h = "";
   S.drivers.forEach((d, i) => {
-    const ph = ["license_front","license_back"].filter(k => photos[`${k}_${i}`]).length;
     h += card(i === 0 ? "You" : `Driver ${i + 1}`, "drivers", dl([["Name", `${d.first_name} ${d.last_name}`], ["Gender", d.gender === "male" ? "Male" : d.gender === "female" ? "Female" : ""], ["Born", d.date_of_birth],
       ["License", `${d.license_number} (${d.license_state})`], ["Marital status", d.marital_status], i ? ["Relationship", d.relationship] : ["", ""],
-      ["Years licensed", yearsLicensed(d)], ["Accidents, tickets, DUIs (3 yrs)", d.clean_record ? "None" : "Yes"], ["License photos", `${ph} of 2`]]));
+      ["Years licensed", yearsLicensed(d)], ["Accidents, tickets, DUIs (3 yrs)", d.clean_record ? "None" : "Yes"], ["License photos", photos[`license_front_${i}`] ? "Back and front" : photos[`license_back_${i}`] ? "Back" : "None"]]));
   });
   S.vehicles.forEach((v, i) => h += card(`Car ${i + 1}`, "vehicles", dl([["Car", `${v.year} ${v.make} ${v.model}`],
     ["Plate", v.plate_number ? `${v.plate_number} ${v.plate_state}` : ""], ["VIN", v.vin], ["Ownership", L(v.ownership)],
