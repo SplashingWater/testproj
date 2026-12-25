@@ -1,0 +1,287 @@
+"""Enter a request on MOTER's quote pages and read back three prices.
+
+Needs the `playwright` package. It fills Basic Info, Vehicles and Drivers once,
+then prices each coverage option on the same quote. It stops at the Quote page
+and never opens Additional Info or Payment.
+
+PRACTICE ONLY. MOTER has not given written permission, so run() refuses any
+address that isn't this computer. See README.md for what has to happen before
+that changes.
+"""
+
+import re
+from decimal import Decimal
+from urllib.parse import urlparse
+
+from .plan import build
+
+LOCAL_HOSTS = {"127.0.0.1", "localhost"}
+STEP_TIMEOUT_MS = 15_000
+# MOTER took 10 to 15 seconds to price each option.
+PRICE_TIMEOUT_MS = 60_000
+
+
+class LiveSiteDisabled(Exception):
+    pass
+
+
+class StepFailed(Exception):
+    """A page didn't look or behave as expected. Nothing is guessed past it."""
+
+
+def check_practice_url(url):
+    if urlparse(url).hostname not in LOCAL_HOSTS:
+        raise LiveSiteDisabled(
+            "Quoting on MOTER's live site is switched off until MOTER agrees in writing. "
+            "Use the practice copy.")
+
+
+def parse_price(text):
+    """Return (price, months) from the quote page, or raise if unclear."""
+    found = set(re.findall(r"Total (\d+)-month Premium\s*\$\s*(\d[\d,]*)\s*(\.\d{2})", text))
+    if len(found) != 1:
+        raise StepFailed(f"Quote: expected one total price, found {len(found)}")
+    months, amount, cents = found.pop()
+    price = Decimal(amount.replace(",", "") + cents)
+    if price <= 0:
+        raise StepFailed("Quote: the price is zero")
+    return price, int(months)
+
+
+def parse_quote_number(text):
+    found = set(re.findall(r"Quote (?:#|number):\s*(\d{5,})", text))
+    if len(found) != 1:
+        raise StepFailed("Could not read one clear quote number on the page")
+    return found.pop()
+
+
+class _Page:
+    """Small helpers over MOTER's form controls. Every entry is read back."""
+
+    def __init__(self, page):
+        self.page = page
+        self.where = "Start"
+
+    @staticmethod
+    def _name(label):
+        # MOTER prefixes required labels with "* " and adds the chosen value
+        # to a dropdown button's name.
+        # Playwright can't parse a bare "/" inside a pattern.
+        return re.compile(r"^\*?\s*" + re.escape(label).replace("/", r"\/"), re.I)
+
+    def fail(self, what):
+        raise StepFailed(f"{self.where}: {what}")
+
+    def at(self, heading, where=None, timeout=None):
+        self.where = where or heading
+        self.page.get_by_role("heading", name=heading).first.wait_for(timeout=timeout)
+
+    def text(self, label, value, scope=None):
+        box = (scope or self.page).get_by_role("textbox", name=self._name(label)).first
+        box.fill(value)
+        box.press("Tab")
+        strip = lambda s: re.sub(r"[^a-z0-9]", "", s.lower())
+        if strip(box.input_value()) != strip(value):
+            self.fail(f"\"{label}\" didn't keep what was entered")
+
+    def choose(self, label, choice, scope=None, role="button"):
+        root = scope or self.page
+        control = root.get_by_role(role, name=self._name(label)).first
+        control.click()
+        option = self.page.get_by_role("option", name=choice, exact=True)
+        try:
+            option.first.wait_for()
+        except Exception:
+            self.fail(f"\"{label}\" has no choice \"{choice}\"")
+        # MOTER can rename a dropdown once it has a value, so hold on to this one.
+        control = control.element_handle()
+        option.first.click()
+        shown = control.input_value() if role == "combobox" else control.inner_text()
+        if choice not in shown:
+            self.fail(f"\"{label}\" didn't keep \"{choice}\"")
+
+    def radio(self, question, choice, scope=None):
+        # Matched on visible text: one of MOTER's groups has a broken name.
+        group = (scope or self.page).get_by_role("radiogroup").filter(has_text=question).first
+        group.get_by_text(choice, exact=True).click()
+        if not group.get_by_role("radio", name=choice, exact=True).is_checked():
+            self.fail(f"\"{question}\" didn't keep \"{choice}\"")
+
+    def coverage(self, name, amount, amount_label, car=0):
+        """Tick or untick a coverage, then pick its amount if it has one."""
+        box = self.page.get_by_role("checkbox", name=name, exact=True).nth(car)
+        if amount is None and not box.count():
+            return  # MOTER only shows some extras once Collision and Comprehensive are on.
+        box.set_checked(amount is not None)
+        if amount:
+            # Collision and Comprehensive both call theirs "Deductible", so
+            # look only in the smallest block that holds this tick box.
+            label = self.page.get_by_role("button", name=self._name(amount_label))
+            card = box.locator("xpath=ancestor::div").filter(has=label).last
+            self.choose(amount_label, amount, scope=card)
+
+    def click(self, name):
+        self.page.get_by_role("button", name=name, exact=True).click()
+
+
+def _basic(p, basic):
+    p.at("Primary Named Insured Info", "Basic Info")
+    for label, value in basic.items():
+        if label == "State":
+            p.choose(label, value, role="combobox")
+        elif value:
+            p.text(label, value)
+    p.click("Continue")
+
+
+def _vehicles(p, vehicles):
+    for i, v in enumerate(vehicles):
+        p.at("Add your first vehicle" if i == 0 else "Add vehicle", f"Vehicles, car {i + 1}")
+        p.text("Enter VIN", v["vin"])
+        year = p.page.get_by_role("textbox", name=p._name("Year")).first
+        try:
+            p.page.wait_for_function("el => el.value", arg=year.element_handle())
+        except Exception:
+            p.fail("MOTER didn't recognize the VIN")
+        make = p.page.get_by_role("textbox", name=p._name("Make")).first.input_value()
+        if year.input_value() != v["year"] or make.lower() != v["make"].lower():
+            p.fail(f"the VIN belongs to a {year.input_value()} {make}, "
+                   f"but the customer entered a {v['year']} {v['make']}")
+        p.choose("Vehicle Usage", v["Vehicle Usage"])
+        p.text("Annual Mileage", v["Annual Mileage"])
+        p.choose("Vehicle Ownership", v["Vehicle Ownership"])
+        p.choose("How long have you had this vehicle?", v["How long have you had this vehicle?"])
+        p.radio("Is this vehicle parked at", "Yes")
+        p.radio("Anti-theft Device?", v["Anti-theft Device?"])
+        p.click("Save")
+        p.at("Select the Vehicle(s)", "Vehicles")
+        if i + 1 < len(vehicles):
+            p.click("Add another vehicle")
+    p.click("Next: Drivers")
+
+
+def _drivers(p, drivers):
+    p.at("Select the Driver(s)", "Drivers")
+    for i, d in enumerate(drivers):
+        p.click("Enter Details" if i == 0 else "Add another driver")
+        p.at("Driving History", f"Drivers, driver {i + 1}")
+        if i > 0:
+            p.text("First Name", d["first"])
+            p.text("Last Name", d["last"])
+            p.text("Date of Birth", d["dob"])
+            p.choose("Relationship to", d["relationship"])
+        p.radio("Gender", d["Gender"])
+        p.choose("Marital Status", d["Marital Status"])
+        # The Social Security number is optional on MOTER and never collected.
+        p.choose("License State", d["License State"], role="combobox")
+        p.text("License Number", d["License Number"])
+        p.text("Age First Licensed", d["Age First Licensed"])
+        p.choose("License Type", "Operator-Personal Auto")
+        p.choose("License Status", "Valid")
+        p.radio("License expired, suspended, or revoked", "No")
+        p.radio("Accidents, claims, violations", "Yes" if d["claims"] else "No")
+        for claim in d["claims"]:
+            p.page.get_by_role("button", name="Add", exact=True).first.click()
+            box = p.page.get_by_role("dialog")
+            p.choose("Describe Incident", claim["what"], scope=box)
+            p.choose("When did this happen?", claim["when"], scope=box)
+            p.radio("Did your insurance pay over $1,000?", claim["paid"], scope=box)
+            box.get_by_role("button", name="Save", exact=True).click()
+            box.wait_for(state="hidden")
+        p.click("Save")
+        p.at("Select the Driver(s)", "Drivers")
+    p.click("Next: Coverages")
+
+
+AMOUNT_LABELS = {
+    "Medical Payments": "Medical Payments Limit",
+    "Uninsured Motorist/Underinsured Motorist": "UM/UIM Limit",
+    "Collision": "Deductible",
+    "Comprehensive": "Deductible",
+    "Rental Reimbursement": "Rental Reimbursement Limit",
+}
+
+
+def _check_coverages(p, answers, cars):
+    """Look at the whole page again before asking for a price.
+
+    One choice can quietly change another on MOTER: a new bodily injury limit
+    clears other limits, and unticking Collision unticks Comprehensive.
+    """
+    for name, limit in answers["limits"].items():
+        if limit not in p.page.get_by_role("button", name=p._name(f"{name} Limit")).first.inner_text():
+            p.fail(f"{name} changed after it was entered")
+    wanted = [(name, amount, 0) for name, amount in answers["optional"].items()]
+    wanted += [(name, amount, car) for car in range(cars)
+               for name, amount in answers["per_car"].items()]
+    for name, amount, car in wanted:
+        box = p.page.get_by_role("checkbox", name=name, exact=True).nth(car)
+        on = bool(box.count()) and box.is_checked()
+        if on != (amount is not None):
+            p.fail(f"{name} changed after it was entered")
+        if amount:
+            label = p.page.get_by_role("button", name=p._name(AMOUNT_LABELS[name]))
+            card = box.locator("xpath=ancestor::div").filter(has=label).last
+            if amount not in card.get_by_role("button", name=p._name(AMOUNT_LABELS[name])).first.inner_text():
+                p.fail(f"{name} amount changed after it was entered")
+
+
+def _price_option(p, answers, cars):
+    p.at("Policy Coverages", "Coverages")
+    # Bodily injury goes first: MOTER changes the other limits' choices to match it.
+    for name, limit in answers["limits"].items():
+        p.choose(f"{name} Limit", limit)
+    for name, amount in answers["optional"].items():
+        p.coverage(name, amount, AMOUNT_LABELS.get(name))
+    for car in range(cars):
+        for name, amount in answers["per_car"].items():
+            p.coverage(name, amount, AMOUNT_LABELS.get(name), car)
+        package = p.page.get_by_role("radiogroup").filter(
+            has_text="Do you want OEM Total Care Package?").nth(car)
+        if package.count():
+            package.get_by_role("radio", name="No", exact=True).check()
+    _check_coverages(p, answers, cars)
+    p.click("Next: Quote")
+    p.at("Your Quote Is Ready", "Quote", timeout=PRICE_TIMEOUT_MS)
+    body = p.page.locator("body").inner_text()
+    price, months = parse_price(body)
+    return {"price": str(price), "term_months": months, "quote_number": parse_quote_number(body)}
+
+
+def run(record, url, headless=True):
+    """Return {package: {"status": "quoted" | "not_available", ...}}.
+
+    Every quoted result has "sample": True because only the practice copy can
+    be used today. Sample prices must never be shown to a customer as real.
+    """
+    check_practice_url(url)
+    plan = build(record)
+    from playwright.sync_api import Error as PlaywrightError, sync_playwright
+
+    results = {k: {"status": "not_available", "reason": why} for k, why in plan["skipped"].items()}
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(headless=headless)
+        try:
+            page = browser.new_page()
+            page.set_default_timeout(STEP_TIMEOUT_MS)
+            # Practice runs can't reach anything but this computer, even if a
+            # page links or redirects somewhere else.
+            page.route("**/*", lambda route: route.continue_()
+                       if urlparse(route.request.url).hostname in LOCAL_HOSTS else route.abort())
+            page.goto(url)
+            p = _Page(page)
+            try:
+                _basic(p, plan["basic"])
+                _vehicles(p, plan["vehicles"])
+                _drivers(p, plan["drivers"])
+                for n, (package, answers) in enumerate(plan["options"].items()):
+                    if n:
+                        p.click("Back")
+                    results[package] = {"status": "quoted", "sample": True,
+                                        **_price_option(p, answers, len(plan["vehicles"]))}
+            except PlaywrightError as e:
+                raise StepFailed(f"{p.where}: the page didn't respond as expected "
+                                 f"({type(e).__name__})") from e
+        finally:
+            browser.close()
+    return results

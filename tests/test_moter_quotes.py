@@ -1,0 +1,144 @@
+import importlib.util
+import tempfile
+import unittest
+from datetime import date
+from unittest import mock
+
+from carrier_quotes.moter import __main__ as command, filler, practice_site
+from carrier_quotes.moter.plan import NeedsReview, build
+from quote_intake import schema
+from tests.test_quote_intake import valid
+
+TODAY = date(2026, 12, 6)
+HAS_BROWSER = importlib.util.find_spec("playwright") is not None
+
+
+def record(**over):
+    """Bobby Dots, the invented practice customer."""
+    raw = valid(**over)
+    raw["drivers"][0].update(first_name="Bobby", last_name="Dots", gender="male")
+    if "vehicles" not in over:
+        raw["vehicles"][0].update(year="2003", make="Honda", model="Accord", tenure="5_plus_years")
+    return schema.normalize(raw, today=TODAY)
+
+
+def spouse():
+    return dict(valid()["drivers"][0], first_name="Dana", last_name="Dots",
+                marital_status="married", relationship="spouse", license_number="D7654321")
+
+
+class PlanTests(unittest.TestCase):
+    def test_three_options_from_the_agency_presets(self):
+        plan = build(record())
+        self.assertEqual(list(plan["options"]), ["state_minimum", "standard", "premium"])
+        low, mid, top = plan["options"].values()
+        self.assertEqual(low["limits"], {"Bodily Injury": "$30,000/$60,000", "Property Damage": "$15,000"})
+        self.assertEqual(set(low["optional"].values()) | set(low["per_car"].values()), {None})
+        self.assertEqual(mid["optional"]["Uninsured Motorist/Underinsured Motorist"], "$100,000/$300,000")
+        self.assertEqual(top["per_car"]["Comprehensive"], "$250")
+        self.assertEqual(top["per_car"]["Collision"], "$500")
+        for option in (mid, top):  # Min: never quote rental or other extras.
+            for extra in ("Rental Reimbursement", "Roadside Assistance", "Collision Deductible Waiver"):
+                self.assertIsNone(option["per_car"][extra])
+
+    def test_financed_car_skips_the_minimum(self):
+        car = dict(valid()["vehicles"][0], ownership="finance")
+        plan = build(record(vehicles=[car]))
+        self.assertEqual(list(plan["options"]), ["standard", "premium"])
+        self.assertIn("state_minimum", plan["skipped"])
+
+    def test_answers_moter_cannot_hold_go_to_a_person(self):
+        for change in (lambda r: r["vehicles"][0].update(primary_use="rideshare"),
+                       lambda r: r["drivers"][0].update(marital_status="separated"),
+                       lambda r: r["address"].update(garaging_same_as_license=False),
+                       lambda r: r["drivers"][0].update(clean_record=False)):
+            r = record()
+            change(r)
+            with self.assertRaises(NeedsReview):
+                build(r)
+
+
+class SafetyTests(unittest.TestCase):
+    def test_live_site_is_refused(self):
+        for url in ("https://quote.moterinsurance.com/", "https://agent.moterinsurance.com/",
+                    "http://127.0.0.1.example.com/", "http://localhost@moterinsurance.com/"):
+            with self.assertRaises(filler.LiveSiteDisabled):
+                filler.run(record(), url)
+
+    def test_price_must_be_clear(self):
+        self.assertEqual(str(filler.parse_price("Total 6-month Premium\n$1,668.88\nFee $52.00")[0]), "1668.88")
+        for text in ("Total 6-month Premium\nPrice unavailable", "Total 6-month Premium\n$0.00", "$500.00",
+                     "Total 6-month Premium\n$5.00\nTotal 12-month Premium\n$9.00"):
+            with self.assertRaises(filler.StepFailed):
+                filler.parse_price(text)
+
+    def test_quote_number_from_the_footer(self):
+        self.assertEqual(filler.parse_quote_number("Quote number: 5003892\nQuote #:\n5003892"), "5003892")
+        with self.assertRaises(filler.StepFailed):
+            filler.parse_quote_number("Quote #:")
+        with self.assertRaises(filler.StepFailed):
+            filler.parse_quote_number("Quote number: 5003892\nQuote #: 5003893")
+
+
+@unittest.skipUnless(HAS_BROWSER, "needs the playwright package")
+class PracticeRunTests(unittest.TestCase):
+    def run_practice(self, rec, query=""):
+        with practice_site.serve() as url, mock.patch.object(filler, "STEP_TIMEOUT_MS", 3000):
+            return filler.run(rec, url + query)
+
+    def test_three_prices_and_quote_number(self):
+        out = self.run_practice(record())
+        self.assertEqual([out[k]["price"] for k in ("state_minimum", "standard", "premium")],
+                         ["401.25", "1503.75", "1724.25"])
+        for r in out.values():
+            self.assertEqual((r["quote_number"], r["term_months"], r["sample"]),
+                             ("9000001", 6, True))
+
+    def test_practice_command_saves_marked_samples(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store, request_id = command.practice(folder)
+            quote = store.get(request_id)["quotes"][0]
+            self.assertEqual(quote["carrier"], command.SAMPLE_CARRIER)
+            self.assertIn("NOT A REAL PRICE", quote["carrier"])
+            self.assertEqual(quote["prices"]["standard"], 1503.75)
+            self.assertEqual(set(quote["quote_numbers"].values()), {"9000001"})
+
+    def test_family_two_cars_and_theft_claim(self):
+        cars = [dict(valid()["vehicles"][0], year="2003", make="Honda", model="Accord"),
+                dict(valid()["vehicles"][0], year="1989", make="MCI", model="Bus",
+                     vin="1M8GDM9AXKP042788", ownership="lease")]
+        main = dict(valid()["drivers"][0], marital_status="married")
+        out = self.run_practice(record(vehicles=cars, drivers=[main, spouse()]))
+        self.assertEqual(out["state_minimum"]["status"], "not_available")
+        self.assertEqual(out["premium"]["status"], "quoted")
+        claim = {"any": True, "items": [{"type": "theft_vandalism_fire", "when": "1_2yrs",
+                                         "paid_over_1000": "yes"}]}
+        self.assertEqual(self.run_practice(record(other_claims=claim))["standard"]["status"], "quoted")
+
+    def test_stops_when_something_is_off(self):
+        wrong_car = record()
+        wrong_car["vehicles"][0]["make"] = "Toyota"
+        for rec, query, words in ((record(), "?break=price", "price"),
+                                  (record(), "?break=choice", "didn't keep|has no choice"),
+                                  (wrong_car, "", "VIN belongs to")):
+            r = rec
+            if "choice" in query:
+                r["vehicles"][0]["primary_use"] = "pleasure"
+            with self.assertRaisesRegex(filler.StepFailed, words):
+                self.run_practice(r, query)
+
+    def test_stops_if_a_coverage_changes_after_entry(self):
+        real = filler._Page.coverage
+
+        def slip(page, name, amount, *rest):
+            real(page, name, amount, *rest)
+            if name == "Collision Deductible Waiver" and amount is None:
+                page.page.get_by_role("checkbox", name="Medical Payments", exact=True).click()
+
+        with mock.patch.object(filler._Page, "coverage", slip):
+            with self.assertRaisesRegex(filler.StepFailed, "Medical Payments changed"):
+                self.run_practice(record())
+
+
+if __name__ == "__main__":
+    unittest.main()
