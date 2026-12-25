@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Practice quote pages</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{font:16px/1.4 system-ui,sans-serif;max-width:640px;margin:0 auto;padding:0 16px 80px}
+.banner{background:#7a1f1f;color:#fff;padding:10px 14px;margin:0 -16px 16px;font-weight:600}
+label,.lbl{display:block;margin:12px 0 4px}input[type=text]{width:100%;padding:8px;box-sizing:border-box}
+button{padding:8px 14px;margin:10px 8px 0 0}.pick{width:100%;text-align:left;margin:0}
+[role=listbox]{border:1px solid #888}[role=option]{padding:6px 10px;cursor:pointer}
+[role=radiogroup]{margin:14px 0}[role=radiogroup] label{display:inline-block;margin-right:16px}
+[role=dialog]{border:2px solid #333;padding:12px;margin:12px 0}
+</style></head><body>
+<div class="banner">PRACTICE COPY. Not a carrier's site. Prices are samples.</div>
+<main id="m"></main><footer>Quote #: <span id="qn">0000001</span></footer>
+<script>
+// A plain stand-in with the same labels and kinds of control as the pages seen
+// on 2026-12-24. Coverages, Quote and "Add another driver" are guesses.
+const M = document.getElementById("m"), broken = new URLSearchParams(location.search).get("break");
+const VINS = {"1HGCM82633A004352": ["2003", "Honda", "Accord"], "1M8GDM9AXKP042788": ["1989", "MCI", "Bus"]};
+const states = __STATES__;
+const el = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) k === "onclick" ? e.onclick = v : e.setAttribute(k, v);
+  e.append(...kids); return e; };
+let id = 0, S = {vehicles: [], drivers: [], cov: {}, pni: ""};
+const field = (label, v = "") => { const i = el("input", {type: "text", id: "f" + ++id, value: v});
+  return [el("label", {for: i.id}, label), i]; };
+function options(host, choices, done){ host.parentNode.querySelector("[role=listbox]")?.remove();
+  const box = el("div", {role: "listbox"}); choices.forEach(c => box.append(el("div", {role: "option",
+    onclick: () => { done(c); box.remove(); }}, c))); host.after(box); }
+function pick(label, choices, v = "", on = () => {}){ const b = el("button", {type: "button", class: "pick",
+    "aria-label": `${label} ${v}`}, v || " ");
+  b.onclick = () => options(b, choices, c => { if (broken === "choice" && label.includes("Usage")) return;
+    b.textContent = c; b.setAttribute("aria-label", `${label} ${c}`); on(c); });
+  return el("div", {}, el("div", {class: "lbl"}, label), b); }
+function combo(label, choices){ const i = el("input", {type: "text", role: "combobox", "aria-label": label});
+  i.onclick = () => options(i, choices, c => { i.value = c; }); return el("div", {}, el("div", {class: "lbl"}, label), i); }
+function radio(q, choices, v = "", on = () => {}){ const g = el("div", {role: "radiogroup"}, el("div", {}, q)), n = "r" + ++id;
+  choices.forEach(c => { const r = el("input", {type: "radio", name: n, id: "f" + ++id, value: c});
+    r.checked = c === v; r.onchange = () => on(c); g.append(r, el("label", {for: r.id}, c)); }); return g; }
+const btn = (t, f) => el("button", {type: "button", onclick: f}, t);
+const show = (...kids) => { M.replaceChildren(...kids); };
+const h = t => el("h2", {}, t);
+
+function basic(){ const fn = field("* First Name"), ln = field("* Last Name");
+  show(h("Basic Info"), h("Primary Named Insured Info"), ...fn, ...ln, ...field("* Date of Birth"),
+    ...field("* Primary Email"), ...field("* Phone Number"), ...field("* Address 1"), ...field("Address 2"),
+    ...field("* Zip Code"), ...field("* City"), combo("* State", states), ...field("* Effective Date"),
+    btn("Continue", () => { S.pni = `${fn[1].value} ${ln[1].value}`; document.getElementById("qn").textContent = "9000001"; vehicle(true); })); }
+function vehicle(first){ const vin = field("Enter VIN"), y = field("* Year"), mk = field("* Make"), md = field("* Model");
+  vin[1].onchange = () => { const v = VINS[vin[1].value]; if (v) [y, mk, md].forEach((f, i) => { f[1].value = v[i]; f[1].readOnly = true; }); };
+  show(h(first ? "Add your first vehicle" : "Add vehicle"), ...vin, ...y, ...mk, ...md,
+    pick("* Vehicle Usage", ["Business", "Pleasure", "Commute", "Farm"], "Commute"), ...field("* Annual Mileage"),
+    pick("* Vehicle Ownership", ["Owned", "Leased", "Financed"], "Owned"),
+    pick("* How long have you had this vehicle?", ["Less than 1 month", "1-5 months", "6-12 months", "1-2 years", "3-4 years", "5 or more years", "Unknown"]),
+    radio("Is this vehicle parked at the address above?", ["Yes", "No"], "Yes"), radio("Anti-theft Device?", ["Yes", "No"], "No"),
+    btn("Cancel", vehicles), btn("Save", () => { S.vehicles.push(`${y[1].value} ${mk[1].value} ${md[1].value}`); vehicles(); })); }
+function vehicles(){ show(h("Select the Vehicle(s)"), ...S.vehicles.map(v => el("p", {}, v)),
+  btn("Add another vehicle", () => vehicle(false)), btn("Next: Drivers", drivers)); }
+function drivers(){ show(h("Select the Driver(s)"), ...S.drivers.map(d => el("p", {}, d)),
+  S.drivers.length ? "" : btn("Enter Details", () => driver(true)), btn("Add another driver", () => driver(false)),
+  btn("Next: Coverages", coverages)); }
+function driver(first){ const claims = el("div"), dlg = el("div"), fn = field("* First Name"), ln = field("* Last Name");
+  const add = () => { const box = el("div", {role: "dialog"}, h("Add Accident"),
+      pick("* Describe Incident", ["Acts of Nature/Weather Related", "Collision with another vehicle", "Theft/Vandalism/Fire", "Windshield/Glass Only"]),
+      pick("* When did this happen?", ["Within the last year", "1-2 Years", "2-3 Years", "3-4 Years"]),
+      radio("Did your insurance pay over $1,000?", ["Yes", "No"]), btn("Save", () => dlg.replaceChildren())); dlg.replaceChildren(box); };
+  show(h(first ? `${S.pni} (Primary Insured)` : "Add driver"), ...(first ? [] : [...fn, ...ln, ...field("* Date of Birth"),
+      pick("* Relationship to PNI", ["Spouse", "Child", "Parent", "Other relative"])]),
+    radio("Gender", ["Male", "Female"]), pick("* Marital Status", ["Single", "Married", "Widowed", "Divorced", "Domestic partner"]),
+    ...field("SSN"), h("Driving History"), combo("License State", states), ...field("License Number"), ...field("* Age First Licensed"),
+    pick("* License Type", ["Operator-Personal Auto", "Commercial Vehicle/Business (Non-Chauffeur)", "Chauffeur"], "Operator-Personal Auto"),
+    pick("* License Status", ["Valid", "Suspended", "Expired", "Permanently revoked"], "Valid"),
+    radio("License expired, suspended, or revoked in last 3 years?", ["Yes", "No"], "No"),
+    radio("Accidents, claims, violations, or other damages to a vehicle?", ["Yes", "No"], "No",
+      c => claims.replaceChildren(...(c === "Yes" ? [btn("Add", add)] : []))), claims, dlg,
+    btn("Save", () => { S.drivers.push(first ? S.pni : `${fn[1].value} ${ln[1].value}`); drivers(); })); }
+const none = "No coverage", COV = {
+  "Bodily Injury": ["$30,000 / $60,000", "$50,000 / $100,000", "$100,000 / $300,000", "$250,000 / $500,000"],
+  "Property Damage": ["$15,000", "$50,000", "$100,000", "$250,000"],
+  "Uninsured Motorist": [none, "$30,000 / $60,000", "$100,000 / $300,000", "$250,000 / $500,000"],
+  "Medical Payments": [none, "$1,000", "$5,000", "$10,000"],
+  "Comprehensive Deductible": [none, "$1,000", "$500", "$250"], "Collision Deductible": [none, "$1,000", "$500", "$250"],
+  "Rental Reimbursement": ["No", "Yes"], "Roadside Assistance": ["No", "Yes"]};
+function coverages(){ show(h("Coverages"), ...Object.entries(COV).map(([k, v]) => pick(k, v, S.cov[k] || "", c => { S.cov[k] = c; })),
+  btn("Next: Quote", quote)); }
+function quote(){ const steps = Object.entries(COV).reduce((n, [k, v]) => n + v.indexOf(S.cov[k]), 0);
+  const price = `Sample price: $${(401.25 + 73.5 * steps).toFixed(2)} for 6 months`;
+  show(h("Your Quote"), el("p", {}, broken === "price" ? "Price unavailable" : price), btn("Back", coverages),
+    btn("Next: Additional Info", () => { document.title = "WENT TOO FAR"; })); }
+basic();
+</script></body></html>
