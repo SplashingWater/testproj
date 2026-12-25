@@ -20,9 +20,10 @@ from datetime import datetime, timezone
 DEFAULT_DATA_DIR = os.path.expanduser("~/.quote_intake/requests")
 
 MAX_PHOTO_BYTES = 10 * 1024 * 1024
+PHOTO_RETENTION_DAYS = 30  # matches the privacy notice
 
 # Photo slots the form can send. Index is the driver/vehicle position.
-PHOTO_FIELD_RE = re.compile(r"^(license_front|license_back|plate)_(\d)$")
+PHOTO_FIELD_RE = re.compile(r"^(license_front|license_back|plate|vin)_(\d)$")
 
 _SIGNATURES = [
     (b"\xff\xd8\xff", "jpg", "image/jpeg"),
@@ -89,8 +90,8 @@ class QuoteStore:
                 self._write(os.path.join(folder, name), data)
                 meta = {"file": name, "kind": kind, "mime": mime, "bytes": len(data)}
                 photo_meta.append(meta)
-                if kind == "plate":
-                    record["vehicles"][idx]["plate_photo"] = name
+                if kind in ("plate", "vin"):
+                    record["vehicles"][idx][f"{kind}_photo"] = name
                 else:
                     record["drivers"][idx][f"{kind}_photo"] = name
 
@@ -112,8 +113,86 @@ class QuoteStore:
         except FileNotFoundError:
             raise KeyError(request_id)
 
+    def _update(self, request_id, fn):
+        with self._lock:
+            rec = self.get(request_id)
+            fn(rec)
+            self._write(self._path(request_id, "record.json"), json.dumps(rec, indent=2).encode())
+        return rec
+
+    def set_prices(self, request_id, carrier, term_months, prices, quote_numbers=None):
+        """Record one carrier's price, and the carrier's quote number, for each
+        coverage option. Agency staff enter these on /agency, and carrier
+        automation calls this directly. prices and quote_numbers are keyed by
+        package (state_minimum, standard, premium); leave one out or None
+        while it's pending. A later entry for the same carrier replaces the
+        earlier one."""
+        packages = [o["package"] for o in self.get(request_id)["coverage"]["options"]]
+        carrier = (carrier or "").strip()[:80]
+        if not carrier:
+            raise ValueError("Enter the carrier name")
+        if term_months not in (6, 12):
+            raise ValueError("Term must be 6 or 12 months")
+        clean = {}
+        for pkg in packages:
+            v = prices.get(pkg)
+            if v in (None, ""):
+                clean[pkg] = None
+                continue
+            try:
+                amt = round(float(str(v).replace("$", "").replace(",", "")), 2)
+            except ValueError:
+                raise ValueError(f"Price for {pkg} is not a number")
+            if not 0 < amt < 100000:
+                raise ValueError(f"Price for {pkg} looks wrong")
+            clean[pkg] = amt
+        numbers = {}
+        for pkg in packages:
+            n = str((quote_numbers or {}).get(pkg) or "").strip()
+            if n and not re.fullmatch(r"[A-Za-z0-9-]{1,40}", n):
+                raise ValueError(f"Quote number for {pkg} should be letters and numbers")
+            numbers[pkg] = n or None
+        if not any(v is not None for v in clean.values()):
+            raise ValueError("Enter at least one price")
+        entry = {"carrier": carrier, "term_months": term_months, "prices": clean,
+                 "quote_numbers": numbers,
+                 "entered_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+
+        def apply(rec):
+            quotes = [q for q in rec.get("quotes", []) if q["carrier"].lower() != carrier.lower()]
+            rec["quotes"] = quotes + [entry]
+            rec["status"] = "quoted"
+        return self._update(request_id, apply)
+
+    def set_choice(self, request_id, package, carrier):
+        """The customer's pick, made after seeing prices."""
+        def apply(rec):
+            opt = next((o for o in rec["coverage"]["options"] if o["package"] == package), None)
+            if not opt or not opt["available"]:
+                raise ValueError("That option isn't available")
+            q = next((q for q in rec.get("quotes", []) if q["carrier"] == carrier), None)
+            if not q or q["prices"].get(package) is None:
+                raise ValueError("There's no price for that option yet")
+            rec["choice"] = {"package": package, "carrier": carrier,
+                             "carrier_quote_number": (q.get("quote_numbers") or {}).get(package),
+                             "price": q["prices"][package], "term_months": q["term_months"],
+                             "chosen_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+            rec["status"] = "option_chosen"
+        return self._update(request_id, apply)
+
+    def results(self, request_id):
+        """What the customer's results page may show: no personal details."""
+        rec = self.get(request_id)
+        return {"id": rec["id"], "status": rec["status"], "agency": rec.get("agency", {}),
+                "effective_date": rec["coverage"].get("effective_date", ""),
+                "options": rec["coverage"].get("options", []),
+                "quotes": [{"carrier": q["carrier"], "term_months": q["term_months"],
+                            "prices": q["prices"], "quote_numbers": q.get("quote_numbers", {})}
+                           for q in rec.get("quotes", [])],
+                "choice": rec.get("choice")}
+
     def photo_path(self, request_id, name):
-        if not re.fullmatch(r"(license_front|license_back|plate)_\d\.(jpg|png|webp|heic)", name):
+        if not re.fullmatch(r"(license_front|license_back|plate|vin)_\d\.(jpg|png|webp|heic)", name):
             raise KeyError(name)
         path = self._path(request_id, name)
         if not os.path.isfile(path):
@@ -132,6 +211,42 @@ class QuoteStore:
                         "state": r["address"]["state"]})
         out.sort(key=lambda r: r["created_at"], reverse=True)
         return out
+
+    def purge_photos(self, days=PHOTO_RETENTION_DAYS, now=None):
+        """Delete license and plate photos older than `days`.
+
+        The privacy notice promises photos are deleted within 30 days after
+        the quote unless a carrier asks for a copy; set "photo_hold": true on
+        a record to keep its photos. Returns the ids that were purged.
+        """
+        now = now or datetime.now(timezone.utc)
+        purged = []
+        for name in os.listdir(self.data_dir):
+            try:
+                rec = self.get(name)
+            except (KeyError, ValueError):
+                continue
+            if rec.get("photo_hold") or rec.get("photos_deleted_at") or not rec.get("photos"):
+                continue
+            if (now - datetime.fromisoformat(rec["created_at"])).days < days:
+                continue
+            with self._lock:
+                for meta in rec["photos"]:
+                    try:
+                        os.remove(self._path(name, meta["file"]))
+                    except FileNotFoundError:
+                        pass
+                rec["photos"] = []
+                rec["photos_deleted_at"] = now.isoformat(timespec="seconds")
+                for d in rec["drivers"]:
+                    d.pop("license_front_photo", None)
+                    d.pop("license_back_photo", None)
+                for v in rec["vehicles"]:
+                    v.pop("plate_photo", None)
+                    v.pop("vin_photo", None)
+                self._write(self._path(name, "record.json"), json.dumps(rec, indent=2).encode())
+            purged.append(name)
+        return purged
 
     @staticmethod
     def _write(path, data):

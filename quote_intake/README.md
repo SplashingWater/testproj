@@ -6,7 +6,7 @@ quote and saves it as one quote request record. Separate from
 
 ## Run
 
-    AGENCY_NAME="Your Agency" python3 -m quote_intake.server --host 0.0.0.0 --port 8780
+    python3 -m quote_intake.server --host 0.0.0.0 --port 8780
 
 Open `http://<your-computer-ip>:8780` on a phone on the same Wi-Fi. Requests
 are saved under `~/.quote_intake/requests/<id>/` (record.json + photos,
@@ -16,14 +16,36 @@ Tests: `python3 -m unittest tests.test_quote_intake`
 
 ## Flow
 
+0. **Three quick questions** (top of the first screen): every driver's license
+   valid with no expiry, suspension or revocation in 3 years ("No" declines), any accidents, tickets
+   or DUIs in 3 years ("Yes" declines the quote), and whether the cars are
+   paid off, financed or leased (applied to each car, changeable per car).
 1. **Drivers**: photo of the back of each license (PDF417 barcode) and the
    front. The barcode fills name, date of birth, license number and state,
    and the main driver's address. The user checks and edits, then answers
-   what the card doesn't hold: marital status, years licensed, and whether
+   what the card doesn't hold: marital status, age first licensed (pre-filled
+   at 16, can be raised up to 55; years licensed is worked out from it), and whether
    they had any accidents, tickets or DUIs in 3 years (agency rule: clean
    records only, so "yes" stops the quote with a polite message).
-2. **Vehicles**: plate photo, plate or VIN, year/make/model, ownership,
-   use, annual miles (pre-filled at 10,000; can be raised, not lowered; agency rule).
+2. **Vehicles**: plate photo and VIN sticker photo (the VIN is read from its
+   barcode, or by AI, and checked with the VIN check digit), plate or VIN, year/make/model, ownership,
+   how long they've had it (estimated from the model year,
+   under a year = 6-12 months; editable), use (defaults to commute), annual
+   anti-theft device (Yes for model year 2023+, else No; customer can change), miles
+   (pre-filled at 10,000; can be raised, not lowered; agency rule).
+   Household: licenses first, then marital status below the drivers. It
+   starts on Single with one driver and Married with two (second driver set
+   as spouse); the customer can change it. Married or registered domestic
+   partner requires the spouse's license. Up front: are all drivers family
+   living together ("No" stops the quote). With 3+ drivers the customer picks
+   each one's relationship to the primary insured, pre-filled from birth
+   dates (16+ years younger = child, older = parent). No "other" relationship.
+   Up front, an SR-22 (financial responsibility filing) "Yes" stops the quote.
+   Vehicles: VIN photo first (required; typing allowed), then plate photo.
+   A "Where do I find the VIN?" guide shows the door-frame sticker and the
+   windshield corner, with photo tips.
+   Then: any hail/weather, theft/vandalism/fire or glass claims in 3 years
+   (type, when, paid over $1,000). These never decline the quote.
 3. **Address & contact**: garaging address defaults to the main driver's
    license address and the user confirms it (or enters another CA address);
    email, phone.
@@ -34,11 +56,13 @@ Tests: `python3 -m unittest tests.test_quote_intake`
 ## California rules built in
 
 - Garaging address must be in CA (CA ZIP check). `schema.SUPPORTED_STATES`.
-- Gender is not asked and is not read from the license (barred as a CA
+- Gender is read from the license (Male/Female, customer confirms) only
+  because some carriers' applications require it; it is never used for
+  price (barred as a CA
   rating factor). Credit is not collected.
 - CA minimum liability is 30/60/15 (since 2025-01-01).
 - CA license numbers are checked as 1 letter + 7 digits.
-- The agency name and CA license number (default 0M47039, override with
+- The agency name (default Candor Insurance Services, `AGENCY_NAME`) and CA license number (default 0M47039, override with
   `AGENCY_CA_LICENSE`) show on the form and are saved on
   every record (needed on written quotes and quote emails).
 
@@ -59,10 +83,39 @@ If none work, the user types the details.
 ## API
 
     POST /api/license-scan        multipart: barcode, back, front -> {source, fields, warnings}
-    POST /api/quote-requests      multipart: data (JSON) + license_front_N, license_back_N, plate_N
+    POST /api/vin-scan            multipart: barcode, photo -> {source, vin, warnings}
+    POST /api/quote-requests      multipart: data (JSON) + license_front_N, license_back_N, plate_N, vin_N
     GET  /api/quote-requests      list
     GET  /api/quote-requests/<id> one record
     GET  /api/quote-requests/<id>/photos/<file>
 
 There is no login yet: anyone who can reach the server can read requests.
 Keep it on localhost or a private network until auth is added.
+
+## Privacy notice
+
+The short version of the privacy notice shows at the top of the first
+screen, and the full notice is served at `/privacy` from
+`static/privacy-notice.md` (a draft pending counsel review; effective
+January 1, 2027). Keep it in step with the project's master copy. To match it, the server deletes license
+and plate photos 30 days after the quote request unless the record has
+`"photo_hold": true` (for when a carrier asks for a copy). Card numbers are
+not collected by this form.
+
+## Three quotes per request
+
+Every request is priced at all three levels (California minimum, Standard,
+Premium). California minimum is marked not available when a car is financed
+or leased, and `coverage.um_rejection_required` lists options that need a
+signed uninsured motorist rejection.
+
+- `/agency`: staff page (needs `AGENCY_TOKEN` set on the server) to enter each
+  carrier's price and quote number per option. The request list, full record
+  and photos also need this token now.
+- `/quote/<id>`: the customer's results page (prices, carrier quote numbers,
+  agency license). The customer picks one there.
+- Carrier automation saves prices with `QuoteStore.set_prices(request_id,
+  carrier, term_months, prices, quote_numbers)` or
+  `POST /api/quote-requests/<id>/prices` with
+  `{"carrier", "term_months", "prices": {pkg: amount}, "quote_numbers": {pkg: "5003892"}}`
+  and `Authorization: Bearer $AGENCY_TOKEN`.
