@@ -33,6 +33,7 @@ from .schema import ValidationError, normalize
 from .storage import MAX_PHOTO_BYTES, PhotoError, QuoteStore, sniff_image
 
 STATIC_DIR = os.path.join(os.path.dirname(__file__), "static")
+STATIC_IMAGES = {"vin-door.svg", "vin-windshield.svg"}  # VIN guide pictures
 MAX_BODY_BYTES = 45 * 1024 * 1024  # GUESS: 4 photos at ~10 MB plus JSON
 DEFAULT_PORT = 8780
 
@@ -103,6 +104,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
         parts = [p for p in urlparse(self.path).path.split("/") if p]
+        if len(parts) == 2 and parts[0] == "img" and parts[1] in STATIC_IMAGES:
+            with open(os.path.join(STATIC_DIR, parts[1]), "rb") as f:
+                return self._bytes(f.read(), "image/svg+xml")
         if parts == ["privacy"]:
             with open(os.path.join(STATIC_DIR, "privacy-notice.md"), encoding="utf-8") as f:
                 return self._bytes(render_notice(f.read()).encode(), "text/html; charset=utf-8")

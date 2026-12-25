@@ -369,6 +369,14 @@ class ServerTests(unittest.TestCase):
         with urllib.request.urlopen(self.base + "/") as r:
             self.assertIn(b"Car insurance quote", r.read())
 
+    def test_vin_guide_images(self):
+        with urllib.request.urlopen(self.base + "/img/vin-door.svg") as r:
+            self.assertEqual(r.headers["Content-Type"], "image/svg+xml")
+            self.assertIn(b"<svg", r.read(200))
+        with self.assertRaises(urllib.error.HTTPError) as cm:
+            urllib.request.urlopen(self.base + "/img/index.html")
+        self.assertEqual(cm.exception.code, 404)
+
     def test_privacy_notice_page(self):
         with urllib.request.urlopen(self.base + "/privacy") as r:
             page = r.read()

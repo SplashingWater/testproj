@@ -64,9 +64,9 @@ nav.footer .back{flex:0 0 96px}
 .vinguide{margin-top:12px;border:1px solid #dfe3ea;border-radius:12px;padding:10px 12px;background:#fafbfd}
 .vinguide summary{font-weight:600;cursor:pointer;color:#0a66ff}
 .vinguide p{margin:8px 0;font-size:14px}
-.vg-row{display:flex;gap:10px}
+.vg-row{display:flex;flex-direction:column;gap:14px}
 .vg-row figure{flex:1;margin:0}
-.vg-row svg{width:100%;height:auto;display:block;background:#fff;border-radius:8px}
+.vg-row img{width:100%;height:auto;display:block;border-radius:10px}
 .vg-row figcaption{font-size:13px;line-height:1.35;margin-top:6px;color:#3c4350}
 .vg-row figcaption strong{display:block;color:#111}
 .vg-tips{margin:10px 0 2px;padding-left:18px;font-size:13px;line-height:1.45;color:#3c4350}
@@ -368,29 +368,11 @@ nav.footer .back{flex:0 0 96px}
       <p>The VIN is 17 letters and numbers. Look in one of these two places:</p>
       <div class="vg-row">
         <figure>
-          <svg viewBox="0 0 160 116" role="img" aria-label="Driver's side of the car with the door open; the sticker is on the post where the door latches">
-            <rect x="40" y="14" width="114" height="86" rx="6" fill="#eef2f7" stroke="#8a94a6" stroke-width="2"/>
-            <rect x="48" y="22" width="72" height="72" rx="3" fill="#cfd6e2" stroke="#8a94a6" stroke-width="1.5"/>
-            <path d="M96 40 h14 v40 h-20 z" fill="#b7c0cf"/>
-            <rect x="120" y="22" width="16" height="72" fill="#d9dee7" stroke="#8a94a6" stroke-width="2"/>
-            <path d="M48 22 L10 30 L10 92 L48 94 Z" fill="#f7f9fc" stroke="#8a94a6" stroke-width="2"/>
-            <rect x="122" y="42" width="12" height="22" rx="1.5" fill="#fff" stroke="#0a66ff" stroke-width="2.5"/>
-            <path d="M124 48h8M124 52h8M124 56h5" stroke="#0a66ff" stroke-width="1.2"/>
-            <circle cx="128" cy="53" r="17" fill="none" stroke="#0a66ff" stroke-width="2" stroke-dasharray="4 3"/>
-            <text x="10" y="112" font-size="9" fill="#5b6472">&#8592; Front of car</text>
-            <text x="15" y="64" font-size="9" fill="#5b6472">Door</text>
-          </svg>
+          <img src="/img/vin-door.svg" alt="Driver's door open. The VIN sticker is on the post where the door latches, behind the driver's seat." loading="lazy">
           <figcaption><strong>1. Driver's door frame (best)</strong> Open the driver's door and look at the post where the door latches, toward the back of the opening. The sticker there often has a barcode we can read.</figcaption>
         </figure>
         <figure>
-          <svg viewBox="0 0 160 116" role="img" aria-label="Car seen from the front: small plate at the lower corner of the windshield on the driver's side, which is on your right">
-            <path d="M22 86 L40 22 L120 22 L138 86 Z" fill="#e8f0fb" stroke="#8a94a6" stroke-width="2"/>
-            <path d="M14 86 H146 V100 H14 Z" fill="#d9dee7" stroke="#8a94a6" stroke-width="2"/>
-            <circle cx="104" cy="64" r="11" fill="none" stroke="#8a94a6" stroke-width="2"/>
-            <rect x="112" y="78" width="22" height="7" rx="1" fill="#fff" stroke="#0a66ff" stroke-width="2.5"/>
-            <circle cx="123" cy="81" r="15" fill="none" stroke="#0a66ff" stroke-width="2" stroke-dasharray="4 3"/>
-            <text x="30" y="16" font-size="10" fill="#5b6472">Standing in front of the car</text>
-          </svg>
+          <img src="/img/vin-windshield.svg" alt="Car seen from the front. The VIN plate is at the bottom corner of the windshield on your right, the driver's side." loading="lazy">
           <figcaption><strong>2. Windshield, driver's side</strong> Stand in front of the car and look through the bottom corner of the windshield on the driver's side. That's on your right.</figcaption>
         </figure>
       </div>
