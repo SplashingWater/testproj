@@ -5,7 +5,7 @@ before a page is opened, so a person can deal with it instead of the software
 guessing on an insurance application.
 
 Page labels come from a walkthrough of MOTER's customer quote site on
-2026-12-24. The parts nobody has seen yet are listed in UNVERIFIED; check them
+2026-12-24, Coverages included. The parts nobody has seen yet are listed in UNVERIFIED; check them
 against the real pages before any live use.
 """
 
@@ -14,7 +14,7 @@ from datetime import date
 UNVERIFIED = (
     "Add another driver: the form, and the relationship choices",
     "Follow-up questions for weather and glass claims",
-    "Coverages page: every label and choice",
+    "Coverages page: how it looks with more than one car",
     "Quote page: where the price is and how it is written",
     "Going back from Quote to change coverages on the same quote",
     "How date boxes accept typed dates",
@@ -43,6 +43,7 @@ TENURE = {
 }
 MARITAL = {"single": "Single", "married": "Married", "widowed": "Widowed",
            "divorced": "Divorced", "domestic_partner": "Domestic partner"}
+RENTAL = "$50/Day for 30 Days"
 GENDER = {"male": "Male", "female": "Female"}
 RELATIONSHIP = {"spouse": "Spouse", "child": "Child", "parent": "Parent",
                 "other_relative": "Other relative"}
@@ -68,24 +69,35 @@ def dollars(thousands):
 
 
 def coverage_answers(c):
-    """The Coverages page answers for one saved option. Labels are UNVERIFIED."""
+    """The Coverages page answers for one saved option.
+
+    "limits" are the two required dropdowns. In "optional", None leaves the box
+    unticked, "" ticks it, and an amount ticks it and picks that amount.
+    """
 
     def split(limits):
-        return " / ".join(dollars(x) for x in limits.split("/"))
+        return "/".join(dollars(x) for x in limits.split("/"))
 
-    def amount(value, none):
-        return none if value == "none" else f"${int(value):,}"
+    def amount(value):
+        return None if value == "none" else f"${int(value):,}"
 
     um = c["bodily_injury"] if c["uninsured_motorist"] == "match_bi" else c["uninsured_motorist"]
     return {
-        "Bodily Injury": split(c["bodily_injury"]),
-        "Property Damage": dollars(c["property_damage"]),
-        "Uninsured Motorist": "No coverage" if um == "none" else split(um),
-        "Medical Payments": amount(c["medical_payments"], "No coverage"),
-        "Comprehensive Deductible": amount(c["comprehensive_deductible"], "No coverage"),
-        "Collision Deductible": amount(c["collision_deductible"], "No coverage"),
-        "Rental Reimbursement": "Yes" if c["rental"] else "No",
-        "Roadside Assistance": "Yes" if c["roadside"] else "No",
+        "limits": {"Bodily Injury": split(c["bodily_injury"]),
+                   "Property Damage": dollars(c["property_damage"])},
+        "optional": {
+            "Medical Payments": amount(c["medical_payments"]),
+            "Uninsured Motorist/Underinsured Motorist": None if um == "none" else split(um),
+        },
+        "per_car": {
+            "Collision": amount(c["collision_deductible"]),
+            "Comprehensive": amount(c["comprehensive_deductible"]),
+            # MOTER offers $50 or $60 a day; the form only asks yes or no.
+            "Rental Reimbursement": RENTAL if c["rental"] else None,
+            "Roadside Assistance": "" if c["roadside"] else None,
+            # Extras MOTER sells that aren't in any of our options.
+            "Collision Deductible Waiver": None,
+        },
     }
 
 

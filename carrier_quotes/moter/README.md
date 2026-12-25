@@ -31,8 +31,8 @@ It never enters a Social Security number and never goes past the Quote page.
 ## Before any live use
 
 1. MOTER's written permission, and confirmation that the agency is paid.
-2. Check everything in `plan.UNVERIFIED` against the real pages. Coverages,
-   Quote and "Add another driver" in the practice copy are guesses.
+2. Check everything in `plan.UNVERIFIED` against the real pages. Quote and
+   "Add another driver" in the practice copy are guesses.
 3. The customer's own consent to MOTER's calls and texts. Clicking Continue on
    Basic Info agrees to them.
 4. Then change the address check in `filler.py`, in its own reviewed change,

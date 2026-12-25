@@ -31,10 +31,12 @@ class PlanTests(unittest.TestCase):
     def test_three_options_from_the_agency_presets(self):
         plan = build(record())
         self.assertEqual(list(plan["options"]), ["state_minimum", "standard", "premium"])
-        self.assertEqual(plan["options"]["state_minimum"]["Bodily Injury"], "$30,000 / $60,000")
-        self.assertEqual(plan["options"]["state_minimum"]["Collision Deductible"], "No coverage")
-        self.assertEqual(plan["options"]["standard"]["Uninsured Motorist"], "$100,000 / $300,000")
-        self.assertEqual(plan["options"]["premium"]["Comprehensive Deductible"], "$250")
+        low, mid, top = plan["options"].values()
+        self.assertEqual(low["limits"], {"Bodily Injury": "$30,000/$60,000", "Property Damage": "$15,000"})
+        self.assertEqual(set(low["optional"].values()) | set(low["per_car"].values()), {None})
+        self.assertEqual(mid["optional"]["Uninsured Motorist/Underinsured Motorist"], "$100,000/$300,000")
+        self.assertEqual(top["per_car"]["Comprehensive"], "$250")
+        self.assertEqual(top["per_car"]["Collision"], "$500")
 
     def test_financed_car_skips_the_minimum(self):
         car = dict(valid()["vehicles"][0], ownership="finance")
@@ -82,7 +84,7 @@ class PracticeRunTests(unittest.TestCase):
     def test_three_prices_and_quote_number(self):
         out = self.run_practice(record())
         self.assertEqual([out[k]["price"] for k in ("state_minimum", "standard", "premium")],
-                         ["401.25", "1430.25", "1797.75"])
+                         ["401.25", "1650.75", "1871.25"])
         for r in out.values():
             self.assertEqual((r["quote_number"], r["term_months"], r["sample"]),
                              ("9000001", 6, True))
@@ -93,7 +95,7 @@ class PracticeRunTests(unittest.TestCase):
             quote = store.get(request_id)["quotes"][0]
             self.assertEqual(quote["carrier"], command.SAMPLE_CARRIER)
             self.assertIn("NOT A REAL PRICE", quote["carrier"])
-            self.assertEqual(quote["prices"]["standard"], 1430.25)
+            self.assertEqual(quote["prices"]["standard"], 1650.75)
             self.assertEqual(set(quote["quote_numbers"].values()), {"9000001"})
 
     def test_family_two_cars_and_theft_claim(self):
@@ -119,6 +121,18 @@ class PracticeRunTests(unittest.TestCase):
                 r["vehicles"][0]["primary_use"] = "pleasure"
             with self.assertRaisesRegex(filler.StepFailed, words):
                 self.run_practice(r, query)
+
+    def test_stops_if_a_coverage_changes_after_entry(self):
+        real = filler._Page.coverage
+
+        def slip(page, name, amount, *rest):
+            real(page, name, amount, *rest)
+            if name == "Collision Deductible Waiver" and amount is None:
+                page.page.get_by_role("checkbox", name="Medical Payments", exact=True).click()
+
+        with mock.patch.object(filler._Page, "coverage", slip):
+            with self.assertRaisesRegex(filler.StepFailed, "Medical Payments changed"):
+                self.run_practice(record())
 
 
 if __name__ == "__main__":

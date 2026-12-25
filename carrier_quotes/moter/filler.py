@@ -64,7 +64,8 @@ class _Page:
     def _name(label):
         # MOTER prefixes required labels with "* " and adds the chosen value
         # to a dropdown button's name.
-        return re.compile(r"^\*?\s*" + re.escape(label), re.I)
+        # Playwright can't parse a bare "/" inside a pattern.
+        return re.compile(r"^\*?\s*" + re.escape(label).replace("/", r"\/"), re.I)
 
     def fail(self, what):
         raise StepFailed(f"{self.where}: {what}")
@@ -101,6 +102,19 @@ class _Page:
         group.get_by_text(choice, exact=True).click()
         if not group.get_by_role("radio", name=choice, exact=True).is_checked():
             self.fail(f"\"{question}\" didn't keep \"{choice}\"")
+
+    def coverage(self, name, amount, amount_label, car=0):
+        """Tick or untick a coverage, then pick its amount if it has one."""
+        box = self.page.get_by_role("checkbox", name=name, exact=True).nth(car)
+        if amount is None and not box.count():
+            return  # MOTER only shows some extras once Collision and Comprehensive are on.
+        box.set_checked(amount is not None)
+        if amount:
+            # Collision and Comprehensive both call theirs "Deductible", so
+            # look only in the smallest block that holds this tick box.
+            label = self.page.get_by_role("button", name=self._name(amount_label))
+            card = box.locator("xpath=ancestor::div").filter(has=label).last
+            self.choose(amount_label, amount, scope=card)
 
     def click(self, name):
         self.page.get_by_role("button", name=name, exact=True).click()
@@ -175,10 +189,54 @@ def _drivers(p, drivers):
     p.click("Next: Coverages")
 
 
-def _price_option(p, answers):
-    p.at("Coverages")
-    for label, choice in answers.items():
-        p.choose(label, choice)
+AMOUNT_LABELS = {
+    "Medical Payments": "Medical Payments Limit",
+    "Uninsured Motorist/Underinsured Motorist": "UM/UIM Limit",
+    "Collision": "Deductible",
+    "Comprehensive": "Deductible",
+    "Rental Reimbursement": "Rental Reimbursement Limit",
+}
+
+
+def _check_coverages(p, answers, cars):
+    """Look at the whole page again before asking for a price.
+
+    One choice can quietly change another on MOTER: a new bodily injury limit
+    clears other limits, and unticking Collision unticks Comprehensive.
+    """
+    for name, limit in answers["limits"].items():
+        if limit not in p.page.get_by_role("button", name=p._name(f"{name} Limit")).first.inner_text():
+            p.fail(f"{name} changed after it was entered")
+    wanted = [(name, amount, 0) for name, amount in answers["optional"].items()]
+    wanted += [(name, amount, car) for car in range(cars)
+               for name, amount in answers["per_car"].items()]
+    for name, amount, car in wanted:
+        box = p.page.get_by_role("checkbox", name=name, exact=True).nth(car)
+        on = bool(box.count()) and box.is_checked()
+        if on != (amount is not None):
+            p.fail(f"{name} changed after it was entered")
+        if amount:
+            label = p.page.get_by_role("button", name=p._name(AMOUNT_LABELS[name]))
+            card = box.locator("xpath=ancestor::div").filter(has=label).last
+            if amount not in card.get_by_role("button", name=p._name(AMOUNT_LABELS[name])).first.inner_text():
+                p.fail(f"{name} amount changed after it was entered")
+
+
+def _price_option(p, answers, cars):
+    p.at("Policy Coverages", "Coverages")
+    # Bodily injury goes first: MOTER changes the other limits' choices to match it.
+    for name, limit in answers["limits"].items():
+        p.choose(f"{name} Limit", limit)
+    for name, amount in answers["optional"].items():
+        p.coverage(name, amount, AMOUNT_LABELS.get(name))
+    for car in range(cars):
+        for name, amount in answers["per_car"].items():
+            p.coverage(name, amount, AMOUNT_LABELS.get(name), car)
+        package = p.page.get_by_role("group").filter(
+            has_text="Do you want OEM Total Care Package?").nth(car)
+        if package.count():
+            package.get_by_role("radio", name="No", exact=True).check()
+    _check_coverages(p, answers, cars)
     p.click("Next: Quote")
     p.at("Your Quote", "Quote")
     body = p.page.locator("body").inner_text()
@@ -216,7 +274,7 @@ def run(record, url, headless=True):
                     if n:
                         p.click("Back")
                     results[package] = {"status": "quoted", "sample": True,
-                                        **_price_option(p, answers)}
+                                        **_price_option(p, answers, len(plan["vehicles"]))}
             except PlaywrightError as e:
                 raise StepFailed(f"{p.where}: the page didn't respond as expected "
                                  f"({type(e).__name__})") from e

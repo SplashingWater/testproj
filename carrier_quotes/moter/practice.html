@@ -14,7 +14,7 @@ button{padding:8px 14px;margin:10px 8px 0 0}.pick{width:100%;text-align:left;mar
 <main id="m"></main><footer>Quote #: <span id="qn">0000001</span></footer>
 <script>
 // A plain stand-in with the same labels and kinds of control as the pages seen
-// on 2026-12-24. Coverages, Quote and "Add another driver" are guesses.
+// on 2026-12-24. Quote and "Add another driver" are guesses.
 const M = document.getElementById("m"), broken = new URLSearchParams(location.search).get("break");
 const VINS = {"1HGCM82633A004352": ["2003", "Honda", "Accord"], "1M8GDM9AXKP042788": ["1989", "MCI", "Bus"]};
 const states = __STATES__;
@@ -74,17 +74,32 @@ function driver(first){ const claims = el("div"), dlg = el("div"), fn = field("*
     radio("Accidents, claims, violations, or other damages to a vehicle?", ["Yes", "No"], "No",
       c => claims.replaceChildren(...(c === "Yes" ? [btn("Add", add)] : []))), claims, dlg,
     btn("Save", () => { S.drivers.push(first ? S.pni : `${fn[1].value} ${ln[1].value}`); drivers(); })); }
-const none = "No coverage", COV = {
-  "Bodily Injury": ["$30,000 / $60,000", "$50,000 / $100,000", "$100,000 / $300,000", "$250,000 / $500,000"],
-  "Property Damage": ["$15,000", "$50,000", "$100,000", "$250,000"],
-  "Uninsured Motorist": [none, "$30,000 / $60,000", "$100,000 / $300,000", "$250,000 / $500,000"],
-  "Medical Payments": [none, "$1,000", "$5,000", "$10,000"],
-  "Comprehensive Deductible": [none, "$1,000", "$500", "$250"], "Collision Deductible": [none, "$1,000", "$500", "$250"],
-  "Rental Reimbursement": ["No", "Yes"], "Roadside Assistance": ["No", "Yes"]};
-function coverages(){ show(h("Coverages"), ...Object.entries(COV).map(([k, v]) => pick(k, v, S.cov[k] || "", c => { S.cov[k] = c; })),
-  btn("Next: Quote", quote)); }
-function quote(){ const steps = Object.entries(COV).reduce((n, [k, v]) => n + v.indexOf(S.cov[k]), 0);
-  const price = `Sample price: $${(401.25 + 73.5 * steps).toFixed(2)} for 6 months`;
+// Choices as seen on MOTER's Coverages page. Property damage and UM/UIM follow the bodily injury limit.
+const BI = ["$30,000/$60,000", "$50,000/$100,000", "$100,000/$300,000", "$250,000/$500,000"],
+  PD = {[BI[0]]: ["$15,000", "$25,000"], [BI[1]]: ["$25,000", "$50,000"], [BI[2]]: ["$50,000", "$100,000"], [BI[3]]: ["$100,000", "$250,000"]},
+  DED = ["$5,000", "$2,500", "$1,000", "$500", "$250", "$100"], OPT = "Select an option";
+function cover(key, name, label, choices, on = () => {}){ const body = el("div"), box = el("input", {type: "checkbox", id: "f" + ++id});
+  const draw = () => body.replaceChildren(...(box.checked && label ? [pick(label, [OPT, ...choices()], S.cov[key] || "", c => { S.cov[key] = c; })] : []));
+  box.checked = key in S.cov; box.onchange = () => { box.checked ? S.cov[key] = "" : delete S.cov[key]; draw(); on(box.checked); }; draw();
+  return el("div", {}, box, el("label", {for: box.id}, name), body); }
+function coverages(){ S.cov.bi ??= BI[1]; S.cov.pd ??= "$50,000";
+  show(h("Policy Coverages"),
+    pick("* Bodily Injury Limit", [OPT, ...BI], S.cov.bi, c => { S.cov.bi = c; if (!PD[c].includes(S.cov.pd)) S.cov.pd = "";
+      if ("um" in S.cov) S.cov.um = ""; coverages(); }),
+    cover("mp", "Medical Payments", "Medical Payments Limit", () => ["$1,000", "$2,000", "$5,000", "$10,000"]),
+    pick("* Property Damage Limit", [OPT, ...PD[S.cov.bi]], S.cov.pd, c => { S.cov.pd = c; }),
+    cover("um", "Uninsured Motorist/Underinsured Motorist", "UM/UIM Limit", () => BI.slice(0, BI.indexOf(S.cov.bi) + 1)),
+    h("Vehicle Coverages"), ...S.vehicles.map((v, i) => el("div", {}, h(v), h("Standard Coverages"),
+      ..."coll" + i in S.cov ? [cover("cdw" + i, "Collision Deductible Waiver")] : [],
+      cover("coll" + i, "Collision", "Deductible", () => DED, on => { if (!on) ["comp", "cdw", "road", "rent"].forEach(k => delete S.cov[k + i]); coverages(); }),
+      cover("comp" + i, "Comprehensive", "Deductible", () => DED, on => { if (!on) ["road", "rent"].forEach(k => delete S.cov[k + i]); coverages(); }),
+      ..."coll" + i in S.cov && "comp" + i in S.cov ? [cover("road" + i, "Roadside Assistance"),
+        cover("rent" + i, "Rental Reimbursement", "Rental Reimbursement Limit", () => ["$50/Day for 30 Days", "$60/Day for 30 Days"]), oem()] : [])),
+    btn("Back", drivers), btn("Next: Quote", quote)); }
+function oem(){ const g = radio("Do you want OEM Total Care Package?", ["Yes", "No"]); g.setAttribute("role", "group"); return g; }
+function quote(){ const score = v => [BI, PD[S.cov.bi], DED].reduce((n, l) => Math.max(n, l.indexOf(v) + 1), 1);
+  const steps = Object.values(S.cov).reduce((n, v) => n + score(v), 0);
+  const price = `Sample price: $${(254.25 + 73.5 * steps).toFixed(2)} for 6 months`;
   show(h("Your Quote"), el("p", {}, broken === "price" ? "Price unavailable" : price), btn("Back", coverages),
     btn("Next: Additional Info", () => { document.title = "WENT TOO FAR"; })); }
 basic();
