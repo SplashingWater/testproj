@@ -84,11 +84,12 @@ PACKAGE_PRESETS = {
     "standard": {"bodily_injury": "100/300", "property_damage": "100",
                  "uninsured_motorist": "match_bi", "medical_payments": "5000",
                  "comprehensive_deductible": "500", "collision_deductible": "500",
-                 "rental": True, "roadside": True},
+                 # No rental or other extras (Min, 2026-12-25).
+                 "rental": False, "roadside": False},
     "premium": {"bodily_injury": "250/500", "property_damage": "250",
                 "uninsured_motorist": "match_bi", "medical_payments": "10000",
                 "comprehensive_deductible": "250", "collision_deductible": "500",
-                "rental": True, "roadside": True},
+                "rental": False, "roadside": False},
 }
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")

@@ -510,8 +510,8 @@ function togglePrior(){
 // it isn't offered when a car is financed or leased.
 const PKGS = [
   ["state_minimum", "California minimum", "Lowest price. Only covers damage you cause to others: $30k/$60k injury, $15k property. Nothing for your own car, and no uninsured drivers cover."],
-  ["standard", "Standard", "$100k/$300k injury, $100k property, uninsured drivers, $500 deductibles, rental and roadside."],
-  ["premium", "Premium", "$250k/$500k injury, $250k property, uninsured drivers, $250 comprehensive and $500 collision deductibles, rental and roadside."]];
+  ["standard", "Standard", "$100k/$300k injury, $100k property, uninsured drivers, $500 deductibles."],
+  ["premium", "Premium", "$250k/$500k injury, $250k property, uninsured drivers, $250 comprehensive and $500 collision deductibles."]];
 function renderPkgInfo(){
   const financed = S.vehicles.some(v => v.ownership === "finance" || v.ownership === "lease");
   $("#pkgInfo").innerHTML = PKGS.map(([k, t, d]) => {

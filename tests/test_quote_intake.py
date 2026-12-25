@@ -64,6 +64,7 @@ class SchemaTests(unittest.TestCase):
                          ["state_minimum", "standard", "premium"])
         self.assertEqual(out["coverage"]["options"][1]["bodily_injury"], "100/300")
         self.assertEqual(out["coverage"]["um_rejection_required"], ["state_minimum"])
+        self.assertFalse(any(o["rental"] or o["roadside"] for o in out["coverage"]["options"]))
 
     def test_errors_are_keyed_by_field(self):
         bad = valid(drivers=[{"first_name": "", "date_of_birth": "2015-01-01"}], consent=False)

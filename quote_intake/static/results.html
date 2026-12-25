@@ -49,7 +49,6 @@ function limits(o){
   parts.push(o.uninsured_motorist === "none" ? "no uninsured drivers cover" : "uninsured drivers covered");
   parts.push(o.collision_deductible === "none" ? "nothing for your own car"
     : `$${o.comprehensive_deductible} comprehensive / $${o.collision_deductible} collision deductibles`);
-  if (o.rental) parts.push("rental and roadside");
   return parts.join(", ");
 }
 async function load(){
