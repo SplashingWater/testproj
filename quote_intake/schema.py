@@ -332,8 +332,9 @@ def normalize(raw, today=None):
             c.errors[f"{p}.vin"] = "That VIN doesn't check out. Please compare it with the sticker"
         if v["plate_number"] and not PLATE_RE.match(v["plate_number"]):
             c.errors[f"{p}.plate_number"] = "Up to 8 letters, numbers or dashes"
-        if not v["vin"] and not v["plate_number"]:
-            c.errors[f"{p}.vin"] = "Enter the VIN or the license plate"
+        # Min (2026-12-25): every car needs its VIN, from the photo or typed.
+        if not v["vin"]:
+            c.errors[f"{p}.vin"] = "Take a photo of the VIN, or type it from your registration or insurance card"
         vehicles.append(v)
 
     # Weather, theft/vandalism/fire and glass claims, last 3 years. These do

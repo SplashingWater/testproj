@@ -41,6 +41,9 @@ Tests: `python3 -m unittest tests.test_quote_intake`
    each one's relationship to the primary insured, pre-filled from birth
    dates (16+ years younger = child, older = parent). No "other" relationship.
    Up front, an SR-22 (financial responsibility filing) "Yes" stops the quote.
+   Vehicles: VIN photo first (required; typing allowed), then plate photo.
+   A "Where do I find the VIN?" guide shows the door-frame sticker and the
+   windshield corner, with photo tips.
    Then: any hail/weather, theft/vandalism/fire or glass claims in 3 years
    (type, when, paid over $1,000). These never decline the quote.
 3. **Address & contact**: garaging address defaults to the main driver's

@@ -61,6 +61,16 @@ nav.footer{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px
 nav.footer .btn{flex:1}
 nav.footer .back{flex:0 0 96px}
 .photo-row{display:flex;gap:10px}
+.vinguide{margin-top:12px;border:1px solid #dfe3ea;border-radius:12px;padding:10px 12px;background:#fafbfd}
+.vinguide summary{font-weight:600;cursor:pointer;color:#0a66ff}
+.vinguide p{margin:8px 0;font-size:14px}
+.vg-row{display:flex;gap:10px}
+.vg-row figure{flex:1;margin:0}
+.vg-row svg{width:100%;height:auto;display:block;background:#fff;border-radius:8px}
+.vg-row figcaption{font-size:13px;line-height:1.35;margin-top:6px;color:#3c4350}
+.vg-row figcaption strong{display:block;color:#111}
+.vg-tips{margin:10px 0 2px;padding-left:18px;font-size:13px;line-height:1.45;color:#3c4350}
+
 .photo{flex:1;position:relative;border:1.5px dashed var(--border);border-radius:12px;min-height:120px;
   display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:10px;
   background:#FAFAFB;cursor:pointer;overflow:hidden;font-size:14px;color:var(--sub)}
@@ -141,7 +151,7 @@ nav.footer .back{flex:0 0 96px}
 <!-- 2. Vehicles -->
 <section class="step" data-step="vehicles" data-title="Vehicles">
   <h2>Which cars?</h2>
-  <p class="lead">Take photos of the license plate and the VIN sticker (inside the driver door frame, or at the bottom of the windshield). We'll fill in the VIN for you to check.</p>
+  <p class="lead">Take a photo of each car's VIN, then its license plate. We'll fill in the VIN for you to check.</p>
   <div id="vehicles"></div>
   <button type="button" class="btn btn-add" id="addVehicle">+ Add another car</button>
   <div class="card" id="claimsCard" style="margin-top:14px">
@@ -345,19 +355,55 @@ nav.footer .back{flex:0 0 96px}
   <div class="card" data-vehicle>
     <h3><span data-title>Car</span><button type="button" class="btn-remove" data-remove>Remove</button></h3>
     <div class="photo-row">
-      <label class="photo" data-photo="plate"><input type="file" accept="image/*" capture="environment">
-        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><rect x="2" y="7" width="20" height="10" rx="2"/><path d="M6 12h3M11 12h3M16 12h2"/></svg>
-        <strong>License plate photo</strong><span>back of the car</span></label>
       <label class="photo" data-photo="vin"><input type="file" accept="image/*" capture="environment">
         <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M6 9h12M6 13h8M6 9v0M7 16h1M9 16h1M11 16h2M14 16h1M16 16h2"/></svg>
         <strong>VIN sticker photo</strong><span>driver door frame or windshield</span></label>
+      <label class="photo" data-photo="plate"><input type="file" accept="image/*" capture="environment">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><rect x="2" y="7" width="20" height="10" rx="2"/><path d="M6 12h3M11 12h3M16 12h2"/></svg>
+        <strong>License plate photo</strong><span>back of the car</span></label>
     </div>
     <div data-vinmsg></div>
+    <details class="vinguide" open>
+      <summary>Where do I find the VIN?</summary>
+      <p>The VIN is 17 letters and numbers. Look in one of these two places:</p>
+      <div class="vg-row">
+        <figure>
+          <svg viewBox="0 0 160 110" role="img" aria-label="Sticker on the driver's door frame, seen with the door open">
+            <rect x="8" y="10" width="70" height="92" rx="6" fill="#eef2f7" stroke="#8a94a6" stroke-width="2"/>
+            <rect x="62" y="10" width="16" height="92" fill="#d9dee7" stroke="#8a94a6" stroke-width="2"/>
+            <path d="M80 14 L150 26 L150 96 L80 104 Z" fill="#f7f9fc" stroke="#8a94a6" stroke-width="2"/>
+            <rect x="120" y="58" width="9" height="4" rx="2" fill="#8a94a6"/>
+            <rect x="64" y="40" width="12" height="22" rx="1.5" fill="#fff" stroke="#0a66ff" stroke-width="2.5"/>
+            <path d="M66 46h8M66 50h8M66 54h5" stroke="#0a66ff" stroke-width="1.2"/>
+            <circle cx="70" cy="51" r="17" fill="none" stroke="#0a66ff" stroke-width="2" stroke-dasharray="4 3"/>
+            <text x="88" y="40" font-size="10" fill="#5b6472">Door open</text>
+          </svg>
+          <figcaption><strong>1. Driver's door frame (best)</strong> Open the driver's door and look at the sticker on the edge of the car's body. It often has a barcode we can read.</figcaption>
+        </figure>
+        <figure>
+          <svg viewBox="0 0 160 110" role="img" aria-label="Small plate at the lower corner of the windshield on the driver's side, read from outside">
+            <path d="M22 86 L40 22 L120 22 L138 86 Z" fill="#e8f0fb" stroke="#8a94a6" stroke-width="2"/>
+            <path d="M14 86 H146 V100 H14 Z" fill="#d9dee7" stroke="#8a94a6" stroke-width="2"/>
+            <circle cx="56" cy="64" r="11" fill="none" stroke="#8a94a6" stroke-width="2"/>
+            <rect x="26" y="78" width="22" height="7" rx="1" fill="#fff" stroke="#0a66ff" stroke-width="2.5"/>
+            <circle cx="37" cy="81" r="15" fill="none" stroke="#0a66ff" stroke-width="2" stroke-dasharray="4 3"/>
+            <text x="54" y="16" font-size="10" fill="#5b6472">From outside</text>
+          </svg>
+          <figcaption><strong>2. Windshield, driver's side</strong> Stand outside the car and look through the bottom corner of the windshield in front of the steering wheel.</figcaption>
+        </figure>
+      </div>
+      <ul class="vg-tips">
+        <li>Wipe off any dirt first.</li>
+        <li>Avoid glare: tilt the phone a little, and don't use the flash through the windshield.</li>
+        <li>Get all 17 characters in the photo.</li>
+        <li>Can't find it? The VIN is also on your registration card and your insurance card. You can type it in below.</li>
+      </ul>
+    </details>
     <div class="row" style="margin-top:14px">
       <div class="field" style="flex:1.4"><label class="lbl">Plate number</label><input type="text" data-f="plate_number" autocapitalize="characters" autocomplete="off" maxlength="10"><div class="err"></div></div>
       <div class="field"><label class="lbl">State</label><select data-f="plate_state" data-states data-optional></select><div class="err"></div></div>
     </div>
-    <div class="field"><label class="lbl">VIN <span class="hint">(filled from the sticker photo)</span></label>
+    <div class="field"><label class="lbl">VIN <span class="hint">(filled from the photo, or type it)</span></label>
       <input type="text" data-f="vin" autocapitalize="characters" autocomplete="off" maxlength="20"><div class="err"></div></div>
     <div class="row">
       <div class="field" style="flex:.8"><label class="lbl">Year</label><input type="number" data-f="year" inputmode="numeric" min="1981"><div class="err"></div></div>
@@ -834,7 +880,7 @@ function validateStep(step){
   }
   if (step === "vehicles") S.vehicles.forEach((v, i) => {
     ["year","make","model","tenure","ownership","anti_theft","primary_use","annual_miles"].forEach(k => req(e, `vehicles.${i}.${k}`, v[k]));
-    if (!v.vin && !v.plate_number) e[`vehicles.${i}.plate_number`] = "Enter the plate or the VIN";
+    if (!v.vin) e[`vehicles.${i}.vin`] = "Take a photo of the VIN, or type it from your registration or insurance card";
     if (v.annual_miles !== "" && Number(v.annual_miles) < 10000) e[`vehicles.${i}.annual_miles`] = "Miles per year can't be less than 10,000";
   });
   if (step === "address") {

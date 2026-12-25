@@ -33,7 +33,7 @@ def valid(**over):
                      "license_state": "CA", "clean_record": True,
                      "license_valid_3yr": True, "sr22_required": False, "gender": "female"}],
         "vehicles": [{"year": "2021", "make": "Toyota", "model": "Camry",
-                      "plate_number": "8abc123", "plate_state": "CA", "ownership": "own", "tenure": "3_4_years",
+                      "plate_number": "8abc123", "plate_state": "CA", "vin": "1HGCM82633A004352", "ownership": "own", "tenure": "3_4_years",
                       "primary_use": "commute"}],
         "prior_insurance": {"currently_insured": True, "carrier": "GEICO",
                             "years_with_carrier": "4", "bodily_injury_limits": "50/100"},
@@ -138,6 +138,12 @@ class SchemaTests(unittest.TestCase):
             schema.normalize(valid(other_claims=bad), today=TODAY)
         self.assertIn("claims.0.type", cm.exception.errors)
         self.assertIn("claims.0.when", cm.exception.errors)
+
+    def test_vin_required(self):
+        v = dict(valid()["vehicles"][0], vin="")
+        with self.assertRaises(schema.ValidationError) as cm:
+            schema.normalize(valid(vehicles=[v]), today=TODAY)
+        self.assertIn("vehicles.0.vin", cm.exception.errors)
 
     def test_sr22_declines(self):
         for v, msg in ((True, "SR-22"), (None, "Please answer")):
