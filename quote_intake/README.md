@@ -20,8 +20,9 @@ Tests: `python3 -m unittest tests.test_quote_intake`
    valid with no expiry, suspension or revocation in 3 years ("No" declines), any accidents, tickets
    or DUIs in 3 years ("Yes" declines the quote), and whether the cars are
    paid off, financed or leased (applied to each car, changeable per car).
-1. **Drivers**: photo of the back of each license (PDF417 barcode) and the
-   front. The barcode fills name, date of birth, license number and state,
+1. **Drivers**: photo of the back of each license (PDF417 barcode). The
+   front is asked for only if the barcode can't be read; if neither can be
+   read, the customer types the details. The barcode fills name, date of birth, license number and state,
    and the main driver's address. The user checks and edits, then answers
    what the card doesn't hold: marital status, age first licensed (pre-filled
    at 16, can be raised up to 55; years licensed is worked out from it), and whether
