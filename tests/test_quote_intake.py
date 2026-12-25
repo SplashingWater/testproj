@@ -37,7 +37,7 @@ def valid(**over):
                       "primary_use": "commute"}],
         "prior_insurance": {"currently_insured": True, "carrier": "GEICO",
                             "years_with_carrier": "4", "bodily_injury_limits": "50/100"},
-        "coverage": {"package": "standard",
+        "coverage": {
                      "effective_date": (TODAY + timedelta(days=1)).isoformat()},
         "consent": True,
     }
@@ -60,7 +60,10 @@ class SchemaTests(unittest.TestCase):
         self.assertTrue(schema.normalize(valid(vehicles=[v]), today=TODAY)["vehicles"][0]["anti_theft"])
         v = dict(valid()["vehicles"][0], year="2024", anti_theft="no")
         self.assertFalse(schema.normalize(valid(vehicles=[v]), today=TODAY)["vehicles"][0]["anti_theft"])
-        self.assertEqual(out["coverage"]["bodily_injury"], "100/300")
+        self.assertEqual([o["package"] for o in out["coverage"]["options"]],
+                         ["state_minimum", "standard", "premium"])
+        self.assertEqual(out["coverage"]["options"][1]["bodily_injury"], "100/300")
+        self.assertEqual(out["coverage"]["um_rejection_required"], ["state_minimum"])
 
     def test_errors_are_keyed_by_field(self):
         bad = valid(drivers=[{"first_name": "", "date_of_birth": "2015-01-01"}], consent=False)
@@ -83,11 +86,11 @@ class SchemaTests(unittest.TestCase):
 
     def test_financed_car_needs_physical_damage(self):
         v = dict(valid()["vehicles"][0], ownership="finance")
-        with self.assertRaises(schema.ValidationError) as cm:
-            schema.normalize(valid(vehicles=[v], coverage={
-                "package": "state_minimum",
-                "effective_date": TODAY.isoformat()}), today=TODAY)
-        self.assertIn("coverage.package", cm.exception.errors)
+        out = schema.normalize(valid(vehicles=[v]), today=TODAY)
+        smin = out["coverage"]["options"][0]
+        self.assertFalse(smin["available"])
+        self.assertIn("lender", smin["unavailable_reason"])
+        self.assertEqual(out["coverage"]["um_rejection_required"], [])
 
     def test_california_only(self):
         a = dict(valid()["address"], state="NV", zip="89101")
@@ -104,9 +107,9 @@ class SchemaTests(unittest.TestCase):
         with self.assertRaises(schema.ValidationError) as cm:
             schema.normalize(valid(drivers=[d]), today=TODAY)
         self.assertIn("drivers.0.license_number", cm.exception.errors)
-        out = schema.normalize(valid(coverage={"package": "state_minimum",
-                                               "effective_date": TODAY.isoformat()}), today=TODAY)
-        self.assertEqual((out["coverage"]["bodily_injury"], out["coverage"]["property_damage"]),
+        out = schema.normalize(valid(), today=TODAY)
+        smin = out["coverage"]["options"][0]
+        self.assertEqual((smin["bodily_injury"], smin["property_damage"]),
                          ("30/60", "15"))
         self.assertEqual(out["drivers"][0]["gender"], "female")
         self.assertEqual(out["drivers"][0]["license_type"], "operator_personal_auto")
@@ -189,13 +192,13 @@ class SchemaTests(unittest.TestCase):
             self.assertIn("drivers.0.age_first_licensed", cm.exception.errors)
 
     def test_start_today_in_california(self):
-        out = schema.normalize(valid(coverage={"package": "standard",
+        out = schema.normalize(valid(coverage={
                                                "effective_date": schema.california_today().isoformat()}))
         self.assertEqual(out["coverage"]["effective_date"], schema.california_today().isoformat())
 
     def test_effective_date_window(self):
         with self.assertRaises(schema.ValidationError) as cm:
-            schema.normalize(valid(coverage={"package": "standard",
+            schema.normalize(valid(coverage={
                                              "effective_date": "2027-03-01"}), today=TODAY)
         self.assertIn("coverage.effective_date", cm.exception.errors)
 
@@ -343,6 +346,7 @@ class ServerTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.dir = tempfile.mkdtemp()
+        os.environ["AGENCY_TOKEN"] = "test-token"
         server.Handler.store = QuoteStore(cls.dir)
         server.Handler.log_message = lambda *a: None
         cls.httpd = server.ThreadingServer(("127.0.0.1", 0), server.Handler)
@@ -365,6 +369,64 @@ class ServerTests(unittest.TestCase):
         except urllib.error.HTTPError as e:
             return e.code, json.load(e)
 
+    def get(self, path, token="test-token"):
+        req = urllib.request.Request(self.base + path,
+                                     headers={"Authorization": f"Bearer {token}"} if token else {})
+        try:
+            with urllib.request.urlopen(req) as r:
+                return r.status, r.read()
+        except urllib.error.HTTPError as e:
+            return e.code, e.read()
+
+    def post_json(self, path, obj, token=None):
+        h = {"Content-Type": "application/json"}
+        if token:
+            h["Authorization"] = f"Bearer {token}"
+        req = urllib.request.Request(self.base + path, data=json.dumps(obj).encode(),
+                                     headers=h, method="POST")
+        try:
+            with urllib.request.urlopen(req) as r:
+                return r.status, json.load(r)
+        except urllib.error.HTTPError as e:
+            return e.code, json.load(e)
+
+    def test_three_options_prices_and_choice(self):
+        v = dict(valid()["vehicles"][0], ownership="lease")
+        data = valid(vehicles=[v], coverage={"effective_date": (date.today() + timedelta(days=3)).isoformat()})
+        status, body = self.post("/api/quote-requests", {"data": json.dumps(data)}, {})
+        self.assertEqual(status, 201, body)
+        rid = body["id"]
+        # Staff-only routes need the agency token.
+        self.assertEqual(self.get("/api/quote-requests", token=None)[0], 403)
+        self.assertEqual(self.get(f"/api/quote-requests/{rid}", token="wrong")[0], 403)
+        prices = {"carrier": "MOTER", "term_months": 6,
+                  "prices": {"state_minimum": "", "standard": "612.40", "premium": "$798"},
+                  "quote_numbers": {"standard": "5003892", "premium": "5003893"}}
+        self.assertEqual(self.post_json(f"/api/quote-requests/{rid}/prices", prices)[0], 403)
+        status, res = self.post_json(f"/api/quote-requests/{rid}/prices", prices, token="test-token")
+        self.assertEqual(status, 200, res)
+        self.assertEqual(res["quotes"][0]["prices"],
+                         {"state_minimum": None, "standard": 612.4, "premium": 798.0})
+        # The public results view has prices but no personal details.
+        status, raw = self.get(f"/api/quote-requests/{rid}/results", token=None)
+        self.assertEqual(status, 200)
+        self.assertNotIn(b"Pat", raw)
+        self.assertNotIn(b"D1234562", raw)
+        res = json.loads(raw)
+        self.assertFalse(res["options"][0]["available"])
+        self.assertEqual(res["agency"]["ca_license_number"], "0M47039")
+        status, err = self.post_json(f"/api/quote-requests/{rid}/choice",
+                                     {"package": "state_minimum", "carrier": "MOTER"})
+        self.assertEqual(status, 422)
+        status, res = self.post_json(f"/api/quote-requests/{rid}/choice",
+                                     {"package": "standard", "carrier": "MOTER"})
+        self.assertEqual((status, res["choice"]["price"]), (200, 612.4))
+        self.assertEqual(res["quotes"][0]["quote_numbers"]["standard"], "5003892")
+        self.assertEqual(res["choice"]["carrier_quote_number"], "5003892")
+        bad = dict(prices, quote_numbers={"standard": "<script>"})
+        self.assertEqual(self.post_json(f"/api/quote-requests/{rid}/prices", bad, token="test-token")[0], 422)
+        self.assertEqual(self.get(f"/quote/{rid}", token=None)[0], 200)
+
     def test_form_page(self):
         with urllib.request.urlopen(self.base + "/") as r:
             self.assertIn(b"Car insurance quote", r.read())
@@ -384,20 +446,17 @@ class ServerTests(unittest.TestCase):
         self.assertIn(b"<h2>", page)
 
     def test_submit_round_trip(self):
-        data = valid(coverage={"package": "premium",
-                               "effective_date": (date.today() + timedelta(days=3)).isoformat()})
+        data = valid(coverage={"effective_date": (date.today() + timedelta(days=3)).isoformat()})
         status, body = self.post("/api/quote-requests", {"data": json.dumps(data)},
                                  {"license_front_0": JPEG, "license_back_0": JPEG, "plate_0": JPEG,
                                   "vin_0": JPEG})
         self.assertEqual(status, 201, body)
-        with urllib.request.urlopen(f"{self.base}/api/quote-requests/{body['id']}") as r:
-            rec = json.load(r)
+        status, raw = self.get(f"/api/quote-requests/{body['id']}")
+        rec = json.loads(raw)
         self.assertEqual(len(rec["photos"]), 4)
         self.assertEqual(rec["vehicles"][0]["vin_photo"], "vin_0.jpg")
-        self.assertEqual(rec["coverage"]["bodily_injury"], "250/500")
-        with urllib.request.urlopen(
-                f"{self.base}/api/quote-requests/{body['id']}/photos/plate_0.jpg") as r:
-            self.assertEqual(r.read(), JPEG)
+        self.assertEqual(rec["coverage"]["options"][2]["bodily_injury"], "250/500")
+        self.assertEqual(self.get(f"/api/quote-requests/{body['id']}/photos/plate_0.jpg")[1], JPEG)
 
     def test_submit_validation_errors(self):
         status, body = self.post("/api/quote-requests", {"data": json.dumps({"consent": True})}, {})

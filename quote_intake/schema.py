@@ -75,6 +75,7 @@ MEDPAY = {"none", "1000", "2500", "5000", "10000"}
 DEDUCTIBLES = {"none", "250", "500", "1000", "2000"}
 PACKAGES = {"state_minimum", "standard", "premium", "custom"}
 
+QUOTE_PACKAGES = ("state_minimum", "standard", "premium")
 PACKAGE_PRESETS = {
     "state_minimum": {"bodily_injury": CA_MIN_BI, "property_damage": CA_MIN_PD,
                       "uninsured_motorist": "none", "medical_payments": "none",
@@ -372,36 +373,18 @@ def normalize(raw, today=None):
     else:
         prior["lapse_reason"] = _s(rp.get("lapse_reason"))
 
-    # Coverage
+    # Coverage. Agency rule (Min, 2026-12-25): every request is quoted at all
+    # three levels and the customer picks after seeing prices. No custom level.
     rcov = raw.get("coverage") or {}
-    package = c.choice("coverage.package", _s(rcov.get("package")), PACKAGES)
-    if package in PACKAGE_PRESETS:
-        cov = dict(PACKAGE_PRESETS[package])
-    elif package != "custom":
-        cov = dict(PACKAGE_PRESETS["standard"])
-    if package == "custom":
-        cov = {
-            "bodily_injury": c.choice("coverage.bodily_injury", _s(rcov.get("bodily_injury")), BI_LIMITS),
-            "property_damage": c.choice("coverage.property_damage", _s(rcov.get("property_damage")), PD_LIMITS),
-            "uninsured_motorist": c.choice("coverage.uninsured_motorist",
-                                           _s(rcov.get("uninsured_motorist")), UM_LIMITS),
-            "medical_payments": c.choice("coverage.medical_payments",
-                                         _s(rcov.get("medical_payments")), MEDPAY),
-            "comprehensive_deductible": c.choice("coverage.comprehensive_deductible",
-                                                 _s(rcov.get("comprehensive_deductible")), DEDUCTIBLES),
-            "collision_deductible": c.choice("coverage.collision_deductible",
-                                             _s(rcov.get("collision_deductible")), DEDUCTIBLES),
-            "rental": bool(rcov.get("rental")),
-            "roadside": bool(rcov.get("roadside")),
-        }
-    # Lenders require physical damage coverage on financed/leased cars.
-    if package and (cov["collision_deductible"] == "none"
-                    or cov["comprehensive_deductible"] == "none"):
-        if any(v["ownership"] in ("finance", "lease") for v in vehicles):
-            c.errors["coverage.package" if package in PACKAGE_PRESETS
-                     else "coverage.collision_deductible"] = (
-                "Financed or leased cars need comprehensive and collision")
-    cov["package"] = package
+    financed = any(v["ownership"] in ("finance", "lease") for v in vehicles)
+    options = []
+    for pkg in QUOTE_PACKAGES:
+        o = {"package": pkg, **PACKAGE_PRESETS[pkg], "available": True, "unavailable_reason": ""}
+        if financed and "none" in (o["comprehensive_deductible"], o["collision_deductible"]):
+            # Lenders require physical damage coverage on financed/leased cars.
+            o["available"] = False
+            o["unavailable_reason"] = "Not available for financed or leased cars: your lender requires comprehensive and collision"
+        options.append(o)
     eff = _s(rcov.get("effective_date"))
     eff_d = _parse_date(eff)
     if not eff_d:
@@ -409,8 +392,15 @@ def normalize(raw, today=None):
     elif not 0 <= (eff_d - today).days <= 60:
         # GUESS: carriers typically allow binding 0-60 days out.
         c.errors["coverage.effective_date"] = "Start date must be within the next 60 days"
-    cov["effective_date"] = eff
-    coverage = cov
+    coverage = {
+        "effective_date": eff,
+        "quote_all_options": True,
+        "options": options,
+        # California requires a signed rejection of uninsured motorist
+        # coverage (Ins. Code 11580.2) for any option without it.
+        "um_rejection_required": [o["package"] for o in options
+                                  if o["available"] and o["uninsured_motorist"] == "none"],
+    }
 
     consent = bool(raw.get("consent"))
     if not consent:

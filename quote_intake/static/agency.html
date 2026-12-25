@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Agency: enter carrier prices</title>
+<style>
+body{margin:0;font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;background:#f4f5f7;color:#14171c}
+main{max-width:760px;margin:0 auto;padding:16px}
+h1{font-size:20px}
+.card{background:#fff;border:1px solid #dfe3ea;border-radius:12px;padding:14px;margin-bottom:12px}
+label{display:block;font-weight:600;margin:8px 0 4px}
+input,select{font:inherit;padding:8px;border:1px solid #c9d0db;border-radius:8px;width:100%;box-sizing:border-box}
+.row{display:flex;gap:10px}.row>div{flex:1}
+button{font:600 15px inherit;border:0;border-radius:8px;padding:9px 14px;background:#0a66ff;color:#fff;cursor:pointer}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:6px;border-bottom:1px solid #eef0f4;font-size:14px}
+tr[data-id]{cursor:pointer}tr[data-id]:hover{background:#f0f5ff}
+.msg{margin-top:8px}.err{color:#b42318}.ok{color:#0a7a3d}
+.sub{color:#5b6472;font-size:13px}
+</style>
+</head>
+<body>
+<main>
+<h1>Enter carrier prices</h1>
+<div class="card" id="signin">
+  <label for="tok">Agency access code</label>
+  <div class="row"><div><input id="tok" type="password" autocomplete="current-password"></div><div style="flex:0"><button id="go" type="button">Open</button></div></div>
+  <div class="msg" id="signinMsg"></div>
+</div>
+<div class="card" id="listCard" hidden>
+  <table><thead><tr><th>Received</th><th>Request</th><th>Drivers</th><th>Cars</th><th>Status</th></tr></thead><tbody id="list"></tbody></table>
+</div>
+<div class="card" id="detail" hidden>
+  <h2 id="dTitle" style="margin:0 0 4px;font-size:17px"></h2>
+  <div class="sub" id="dSummary"></div>
+  <div id="dQuotes" style="margin-top:10px"></div>
+  <form id="priceForm" autocomplete="off">
+    <div class="row">
+      <div><label for="carrier">Carrier</label><input id="carrier" value="MOTER" maxlength="80" required></div>
+      <div><label for="term">Policy term</label><select id="term"><option value="6">6 months</option><option value="12">12 months</option></select></div>
+    </div>
+    <div class="row" id="priceInputs"></div>
+    <div style="margin-top:12px"><button type="submit">Save prices</button> <a id="custLink" target="_blank" rel="noopener" style="margin-left:10px">Customer's results page</a></div>
+    <div class="msg" id="saveMsg"></div>
+  </form>
+</div>
+</main>
+<p style="text-align:center;font-size:12px;color:#5b6472">{{AGENCY_LINE}}</p>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+const NAMES = {state_minimum: "California minimum", standard: "Standard", premium: "Premium"};
+let token = sessionStorage.getItem("agencyToken") || "", current = null;
+const api = (path, opts = {}) => fetch(path, {...opts, cache: "no-store",
+  headers: {...(opts.headers || {}), Authorization: `Bearer ${token}`}});
+async function openList(){
+  const r = await api("/api/quote-requests");
+  if (!r.ok) { $("#signinMsg").innerHTML = '<span class="err">That code didn\'t work.</span>'; return; }
+  sessionStorage.setItem("agencyToken", token);
+  $("#signin").hidden = true; $("#listCard").hidden = false;
+  const {quote_requests} = await r.json();
+  $("#list").innerHTML = quote_requests.map(q => `<tr data-id="${esc(q.id)}"><td>${esc(q.created_at.replace("T", " ").slice(0, 16))}</td><td>${esc(q.id)}</td><td>${q.drivers}</td><td>${q.vehicles}</td><td>${esc(q.status)}</td></tr>`).join("")
+    || '<tr><td colspan="5" class="sub">No requests yet.</td></tr>';
+  document.querySelectorAll("tr[data-id]").forEach(tr => tr.onclick = () => openDetail(tr.dataset.id));
+}
+async function openDetail(id){
+  const r = await api(`/api/quote-requests/${encodeURIComponent(id)}`);
+  if (!r.ok) return;
+  const rec = current = await r.json();
+  $("#detail").hidden = false;
+  $("#dTitle").textContent = rec.drivers.map(d => `${d.first_name} ${d.last_name}`).join(", ");
+  const flags = [];
+  if (rec.coverage.um_rejection_required?.length) flags.push("Needs a signed uninsured motorist rejection if they choose California minimum");
+  rec.coverage.options.filter(o => !o.available).forEach(o => flags.push(`${NAMES[o.package]}: ${o.unavailable_reason}`));
+  $("#dSummary").innerHTML = [`Start ${esc(rec.coverage.effective_date)}`, `${rec.vehicles.length} car(s)`, `ZIP ${esc(rec.address.zip)}`].join(" · ")
+    + flags.map(f => `<div>⚠ ${esc(f)}</div>`).join("")
+    + (rec.choice ? `<div class="ok">Customer chose ${esc(NAMES[rec.choice.package])} from ${esc(rec.choice.carrier)} ($${rec.choice.price})</div>` : "");
+  $("#dQuotes").innerHTML = (rec.quotes || []).map(q => `<div class="sub">${esc(q.carrier)}, ${q.term_months} mo: ${rec.coverage.options.map(o => `${NAMES[o.package]} ${q.prices[o.package] == null ? "pending" : "$" + q.prices[o.package] + (q.quote_numbers?.[o.package] ? ` (#${esc(q.quote_numbers[o.package])})` : "")}`).join(" · ")}</div>`).join("");
+  $("#priceInputs").innerHTML = rec.coverage.options.map(o => `<div><label for="p_${o.package}">${NAMES[o.package]}</label>${o.available
+    ? `<input id="p_${o.package}" inputmode="decimal" placeholder="Price $"><input id="n_${o.package}" placeholder="Carrier quote #" style="margin-top:6px">` : '<div class="sub">Not offered</div>'}</div>`).join("");
+  $("#custLink").href = `/quote/${encodeURIComponent(rec.id)}`;
+  $("#saveMsg").textContent = "";
+  $("#detail").scrollIntoView({behavior: "smooth"});
+}
+$("#priceForm").onsubmit = async e => {
+  e.preventDefault();
+  const prices = {}, quote_numbers = {};
+  current.coverage.options.forEach(o => { const el = $(`#p_${o.package}`); if (el) { prices[o.package] = el.value.trim(); quote_numbers[o.package] = $(`#n_${o.package}`).value.trim(); } });
+  const r = await api(`/api/quote-requests/${encodeURIComponent(current.id)}/prices`, {method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({carrier: $("#carrier").value, term_months: Number($("#term").value), prices, quote_numbers})});
+  const d = await r.json();
+  if (r.ok) { await openDetail(current.id); openList(); }
+  $("#saveMsg").innerHTML = r.ok ? '<span class="ok">Saved. The customer can see these prices now.</span>' : `<span class="err">${esc(d.error)}</span>`;
+};
+$("#go").onclick = () => { token = $("#tok").value.trim(); openList(); };
+$("#tok").onkeydown = e => { if (e.key === "Enter") $("#go").click(); };
+if (token) openList();
+</script>
+</body>
+</html>

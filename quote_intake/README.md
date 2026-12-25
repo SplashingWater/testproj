@@ -101,3 +101,21 @@ January 1, 2027). Keep it in step with the project's master copy. To match it, t
 and plate photos 30 days after the quote request unless the record has
 `"photo_hold": true` (for when a carrier asks for a copy). Card numbers are
 not collected by this form.
+
+## Three quotes per request
+
+Every request is priced at all three levels (California minimum, Standard,
+Premium). California minimum is marked not available when a car is financed
+or leased, and `coverage.um_rejection_required` lists options that need a
+signed uninsured motorist rejection.
+
+- `/agency`: staff page (needs `AGENCY_TOKEN` set on the server) to enter each
+  carrier's price and quote number per option. The request list, full record
+  and photos also need this token now.
+- `/quote/<id>`: the customer's results page (prices, carrier quote numbers,
+  agency license). The customer picks one there.
+- Carrier automation saves prices with `QuoteStore.set_prices(request_id,
+  carrier, term_months, prices, quote_numbers)` or
+  `POST /api/quote-requests/<id>/prices` with
+  `{"carrier", "term_months", "prices": {pkg: amount}, "quote_numbers": {pkg: "5003892"}}`
+  and `Authorization: Bearer $AGENCY_TOKEN`.

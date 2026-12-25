@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Your car insurance quotes</title>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--ink:#14171c;--sub:#5b6472;--line:#dfe3ea;--blue:#0a66ff;--ok:#0a7a3d}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:#fff;border-bottom:1px solid var(--line);padding:16px}
+header h1{margin:0;font-size:20px}
+main{max-width:560px;margin:0 auto;padding:16px}
+.lead{color:var(--sub);margin:4px 0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+.card h2{margin:0;font-size:18px}
+.card.off{opacity:.7}
+.lim{color:var(--sub);font-size:14px;margin:4px 0 10px}
+.q{display:flex;align-items:center;gap:10px;border-top:1px solid var(--line);padding:10px 0 0;margin-top:10px}
+.q .who{flex:1}
+.q .price{font-size:20px;font-weight:700}
+.q .term{font-size:13px;color:var(--sub)}
+.pending{color:var(--sub);font-style:italic}
+.btn{border:0;border-radius:10px;padding:10px 14px;font:600 15px inherit;background:var(--blue);color:#fff;cursor:pointer}
+.btn[disabled]{background:#b9c3d3}
+.chosen{color:var(--ok);font-weight:700}
+.note{font-size:13px;color:var(--sub);margin-top:8px}
+.err{color:#b42318}
+.agency{text-align:center;font-size:12px;color:var(--sub);padding:8px 16px 24px}
+</style>
+</head>
+<body>
+<header><h1>Your car insurance quotes</h1></header>
+<main>
+  <p class="lead" id="lead">Loading…</p>
+  <div id="opts"></div>
+  <p class="note">Prices come from the insurance company. We'll confirm the final price with you before your policy starts.</p>
+  <button type="button" class="btn" id="refresh" style="background:#fff;color:var(--blue);border:1px solid var(--line)">Check for new prices</button>
+</main>
+<p class="agency">{{AGENCY_LINE}}</p>
+<script>
+const id = location.pathname.split("/").filter(Boolean)[1];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+const NAMES = {state_minimum: "California minimum", standard: "Standard", premium: "Premium"};
+const money = n => "$" + Number(n).toLocaleString("en-US", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const k = v => v === "none" ? "none" : v.split("/").map(x => "$" + x + "k").join(" / ");
+function limits(o){
+  const parts = [`Injury ${k(o.bodily_injury)}`, `property ${k(o.property_damage)}`];
+  parts.push(o.uninsured_motorist === "none" ? "no uninsured drivers cover" : "uninsured drivers covered");
+  parts.push(o.collision_deductible === "none" ? "nothing for your own car"
+    : `$${o.comprehensive_deductible} comprehensive / $${o.collision_deductible} collision deductibles`);
+  if (o.rental) parts.push("rental and roadside");
+  return parts.join(", ");
+}
+async function load(){
+  const r = await fetch(`/api/quote-requests/${encodeURIComponent(id)}/results`, {cache: "no-store"});
+  if (!r.ok) { document.getElementById("lead").innerHTML = '<span class="err">We couldn\'t find this quote.</span>'; return; }
+  render(await r.json());
+}
+function render(d){
+  const priced = d.quotes.some(q => Object.values(q.prices).some(p => p != null));
+  document.getElementById("lead").textContent = d.choice
+    ? `You chose ${NAMES[d.choice.package]} from ${d.choice.carrier}. We'll be in touch to finish your policy.`
+    : priced ? "Here are your prices. Pick the one you want." : "We're getting prices for all three options. Check back soon.";
+  document.getElementById("opts").innerHTML = d.options.map(o => {
+    let body;
+    if (!o.available) body = `<p class="note">${esc(o.unavailable_reason)}</p>`;
+    else if (!d.quotes.length) body = `<div class="q"><span class="who pending">Price pending</span></div>`;
+    else body = d.quotes.map(q => {
+      const p = q.prices[o.package];
+      const mine = d.choice && d.choice.package === o.package && d.choice.carrier === q.carrier;
+      return `<div class="q"><div class="who"><strong>${esc(q.carrier)}</strong><br>${p == null
+        ? '<span class="pending">Price pending</span>'
+        : `<span class="price">${money(p)}</span> <span class="term">for ${q.term_months} months</span>${
+          q.quote_numbers?.[o.package] ? `<br><span class="term">Quote #${esc(q.quote_numbers[o.package])}</span>` : ""}`}</div>${
+        mine ? '<span class="chosen">✓ Chosen</span>'
+        : p == null || d.choice ? "" : `<button type="button" class="btn" data-pkg="${esc(o.package)}" data-carrier="${esc(q.carrier)}">Choose</button>`}</div>`;
+    }).join("");
+    const um = o.available && o.uninsured_motorist === "none"
+      ? '<p class="note">No uninsured motorist coverage. California requires you to turn it down in writing, so we\'ll send you a form to sign if you choose this.</p>' : "";
+    return `<div class="card${o.available ? "" : " off"}"><h2>${NAMES[o.package] || esc(o.package)}</h2><p class="lim">${esc(limits(o))}</p>${um}${body}</div>`;
+  }).join("");
+  document.querySelectorAll("[data-pkg]").forEach(b => b.onclick = () => choose(b.dataset.pkg, b.dataset.carrier));
+}
+async function choose(pkg, carrier){
+  const r = await fetch(`/api/quote-requests/${encodeURIComponent(id)}/choice`, {method: "POST",
+    headers: {"Content-Type": "application/json"}, body: JSON.stringify({package: pkg, carrier})});
+  const d = await r.json();
+  if (!r.ok) { document.getElementById("lead").innerHTML = `<span class="err">${esc(d.error || "Something went wrong")}</span>`; return; }
+  render(d);
+}
+document.getElementById("refresh").onclick = load;
+load();
+</script>
+</body>
+</html>

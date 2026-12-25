@@ -90,7 +90,9 @@ nav.footer .back{flex:0 0 96px}
 .pkg:has(input:checked){border-color:var(--blue);background:var(--blue-l)}
 .pkg input{margin-right:8px;accent-color:var(--blue);width:18px;height:18px;vertical-align:-3px}
 .pkg .t{font-weight:600}
-.pkg .d{color:var(--sub);font-size:14px;margin-top:4px;padding-left:26px}
+.pkg .d{color:var(--sub);font-size:14px;margin-top:4px}
+.pkg.off{opacity:.65;cursor:default}
+.pkg .na{color:#b42318;font-size:13px;margin-top:6px}
 .check{display:flex;gap:10px;align-items:flex-start;font-size:15px}
 .check input{width:22px;height:22px;flex:0 0 22px;accent-color:var(--blue);margin-top:1px}
 .review dl{display:grid;grid-template-columns:40% 60%;gap:6px 8px;font-size:14px}
@@ -236,50 +238,9 @@ nav.footer .back{flex:0 0 96px}
 
 <!-- 5. Coverage -->
 <section class="step" data-step="coverage" data-title="Coverage">
-  <h2>How much coverage?</h2>
-  <p class="lead">You can change this later when you compare quotes.</p>
-  <div class="field" id="pkgField">
-    <label class="pkg"><input type="radio" name="coverage.package" value="state_minimum"><span class="t">California minimum</span>
-      <div class="d">Lowest price. Only covers damage you cause to others: $30k/$60k injury, $15k property. Nothing for your own car.</div></label>
-    <label class="pkg"><input type="radio" name="coverage.package" value="standard"><span class="t">Standard</span> <span class="hint">· most popular</span>
-      <div class="d">$100k/$300k injury, $100k property, uninsured drivers, $500 deductibles, rental and roadside.</div></label>
-    <label class="pkg"><input type="radio" name="coverage.package" value="premium"><span class="t">Premium</span>
-      <div class="d">$250k/$500k injury, $250k property, $250 comprehensive deductible, rental and roadside.</div></label>
-    <label class="pkg"><input type="radio" name="coverage.package" value="custom"><span class="t">Let me choose</span>
-      <div class="d">Pick each limit and deductible yourself.</div></label>
-    <div class="err"></div>
-  </div>
-  <div class="card hidden" id="customCov">
-    <div class="field"><label class="lbl" for="cv_bi">Injury liability (per person / per accident)</label>
-      <select id="cv_bi" name="coverage.bodily_injury"><option value="30/60">$30k / $60k (CA minimum)</option>
-        <option value="50/100">$50k / $100k</option>
-        <option value="100/300" selected>$100k / $300k</option><option value="250/500">$250k / $500k</option>
-        <option value="500/500">$500k / $500k</option></select><div class="err"></div></div>
-    <div class="field"><label class="lbl" for="cv_pd">Property damage liability</label>
-      <select id="cv_pd" name="coverage.property_damage"><option value="15">$15k (CA minimum)</option>
-        <option value="25">$25k</option><option value="50">$50k</option><option value="100" selected>$100k</option>
-        <option value="250">$250k</option></select><div class="err"></div></div>
-    <div class="field"><label class="lbl" for="cv_um">Uninsured / underinsured drivers</label>
-      <select id="cv_um" name="coverage.uninsured_motorist"><option value="none">None</option>
-        <option value="match_bi" selected>Same as injury liability</option><option value="30/60">$30k / $60k</option>
-        <option value="50/100">$50k / $100k</option><option value="100/300">$100k / $300k</option></select><div class="err"></div></div>
-    <div class="field"><label class="lbl" for="cv_med">Medical payments</label>
-      <select id="cv_med" name="coverage.medical_payments"><option value="none">None</option>
-        <option value="1000">$1,000</option><option value="2500">$2,500</option><option value="5000" selected>$5,000</option>
-        <option value="10000">$10,000</option></select><div class="err"></div></div>
-    <div class="row">
-      <div class="field"><label class="lbl" for="cv_comp">Comprehensive deductible</label>
-        <select id="cv_comp" name="coverage.comprehensive_deductible"><option value="none">No coverage</option>
-          <option value="250">$250</option><option value="500" selected>$500</option><option value="1000">$1,000</option>
-          <option value="2000">$2,000</option></select><div class="err"></div></div>
-      <div class="field"><label class="lbl" for="cv_coll">Collision deductible</label>
-        <select id="cv_coll" name="coverage.collision_deductible"><option value="none">No coverage</option>
-          <option value="250">$250</option><option value="500" selected>$500</option><option value="1000">$1,000</option>
-          <option value="2000">$2,000</option></select><div class="err"></div></div>
-    </div>
-    <div class="field"><label class="check"><input type="checkbox" name="coverage.rental" checked> Rental car while yours is repaired</label></div>
-    <div class="field"><label class="check"><input type="checkbox" name="coverage.roadside" checked> Roadside assistance</label></div>
-  </div>
+  <h2>Your coverage options</h2>
+  <p class="lead">We'll get prices for all three. You pick one after you see them.</p>
+  <div id="pkgInfo"></div>
   <div class="card">
     <div class="field"><label class="lbl" for="cv_eff">When should coverage start?</label>
       <input type="date" id="cv_eff" name="coverage.effective_date"><div class="err"></div></div>
@@ -301,7 +262,9 @@ nav.footer .back{flex:0 0 96px}
 
 <section class="step" data-step="done" data-title="Done">
   <div class="done"><div class="big">✓</div><h2>Request received</h2>
-    <p class="lead" style="margin-top:8px">We're getting quotes from carriers now. Reference: <strong id="refId"></strong></p></div>
+    <p class="lead" style="margin-top:8px">We're getting prices for all three options now. Reference: <strong id="refId"></strong></p>
+    <p><a class="btn btn-primary" id="resultsLink" style="display:inline-block;text-decoration:none;margin-top:8px">See your prices</a></p>
+    <p class="hint" style="font-size:13px">Save this link. Your prices will show there as they come in.</p></div>
 </section>
 </form>
 </main>
@@ -441,8 +404,7 @@ let S = JSON.parse(sessionStorage.getItem("quoteIntake") || "null") || {
   address: {street:"",unit:"",city:"",state:"CA",zip:"",own_or_rent:"",years_at_address:""},
   contact: {email:"",phone:""},
   prior_insurance: {currently_insured:null,carrier:"",years_with_carrier:"",bodily_injury_limits:"",expiration_date:"",lapse_reason:""},
-  coverage: {package:"",bodily_injury:"100/300",property_damage:"100",uninsured_motorist:"match_bi",medical_payments:"5000",
-    comprehensive_deductible:"500",collision_deductible:"500",rental:true,roadside:true,effective_date:defaultEff()},
+  coverage: {effective_date:defaultEff()},
   consent: false, _addrFromLicense: false, _licenseAddr: null,
   screen: {incidents: null, ownership: "", license_valid: null, sr22: null, marital: "", family: null},
   other_claims: {any: null, items: []},
@@ -483,7 +445,7 @@ function bindStatic(){
     } else if (el.type === "checkbox") el.checked = !!v;
     else el.value = v ?? "";
   });
-  togglePrior(); toggleCustom(); toggleGarage();
+  togglePrior(); toggleGarage(); renderPkgInfo();
 }
 const BOOL_RADIOS = ["prior_insurance.currently_insured", "address.garaging_same_as_license", "screen.incidents", "screen.license_valid", "screen.sr22", "other_claims.any", "screen.family"];
 // Agency rule: garaging defaults to the main driver's license address and
@@ -537,14 +499,26 @@ $("#form").addEventListener("input", e => {
     S._lastOwnership = v; save(); renderList("vehicles");
   }
   if (el.name === "prior_insurance.currently_insured") togglePrior();
-  if (el.name === "coverage.package") toggleCustom();
 });
 function togglePrior(){
   const v = S.prior_insurance.currently_insured;
   $("#priorYes").classList.toggle("hidden", v !== true);
   $("#priorNo").classList.toggle("hidden", v !== false);
 }
-function toggleCustom(){ $("#customCov").classList.toggle("hidden", S.coverage.package !== "custom"); }
+// Agency rule (Min, 2026-12-25): quote all three levels; the customer picks
+// after seeing prices. California minimum has no physical damage cover, so
+// it isn't offered when a car is financed or leased.
+const PKGS = [
+  ["state_minimum", "California minimum", "Lowest price. Only covers damage you cause to others: $30k/$60k injury, $15k property. Nothing for your own car, and no uninsured drivers cover."],
+  ["standard", "Standard", "$100k/$300k injury, $100k property, uninsured drivers, $500 deductibles, rental and roadside."],
+  ["premium", "Premium", "$250k/$500k injury, $250k property, uninsured drivers, $250 comprehensive and $500 collision deductibles, rental and roadside."]];
+function renderPkgInfo(){
+  const financed = S.vehicles.some(v => v.ownership === "finance" || v.ownership === "lease");
+  $("#pkgInfo").innerHTML = PKGS.map(([k, t, d]) => {
+    const off = financed && k === "state_minimum";
+    return `<div class="pkg${off ? " off" : ""}"><span class="t">${t}</span><div class="d">${d}</div>${off ? '<div class="na">Not available: your lender requires comprehensive and collision on a financed or leased car.</div>' : ""}</div>`;
+  }).join("");
+}
 
 // ─── Repeating cards (drivers, vehicles) ───────────────────────────────────
 function renderList(kind){
@@ -801,7 +775,6 @@ function fieldFor(path){
   const p = path.split(".");
   if ((p[0] === "drivers" || p[0] === "vehicles" || p[0] === "claims") && p.length === 3)
     return $(`#${p[0]}_${p[1]}_${p[2]}`);
-  if (p[0] === "coverage" && p[1] === "package") return $("#pkgField .pkg input");
   return $(`[name="${path}"]`);
 }
 function stepOf(path){
@@ -882,10 +855,7 @@ function validateStep(step){
     if (S.prior_insurance.currently_insured) ["carrier","years_with_carrier","bodily_injury_limits"].forEach(k => req(e, `prior_insurance.${k}`, S.prior_insurance[k]));
   }
   if (step === "coverage") {
-    req(e, "coverage.package", S.coverage.package, "Pick a coverage level"); req(e, "coverage.effective_date", S.coverage.effective_date);
-    const financed = S.vehicles.some(v => v.ownership === "finance" || v.ownership === "lease");
-    const c = S.coverage, noPhys = c.package === "state_minimum" || (c.package === "custom" && (c.collision_deductible === "none" || c.comprehensive_deductible === "none"));
-    if (financed && noPhys) e[c.package === "custom" ? "coverage.collision_deductible" : "coverage.package"] = "Your lender requires comprehensive and collision on a financed or leased car";
+    req(e, "coverage.effective_date", S.coverage.effective_date);
   }
   if (step === "review" && !S.consent) e.consent = "Please agree so we can request quotes";
   return e;
@@ -920,8 +890,8 @@ function renderReview(){
   h += card("Current insurance", "prior", p.currently_insured
     ? dl([["Company", p.carrier], ["Years", p.years_with_carrier], ["Limits", L(p.bodily_injury_limits)], ["Ends", p.expiration_date]])
     : dl([["Insured now", "No"], ["Reason", p.lapse_reason]]));
-  h += card("Coverage", "coverage", dl([["Level", L(c.package)], c.package === "custom" ? ["Injury", L(c.bodily_injury)] : ["", ""],
-    c.package === "custom" ? ["Deductibles", `Comp ${L(c.comprehensive_deductible)}, collision ${L(c.collision_deductible)}`] : ["", ""],
+  const fin = S.vehicles.some(v => v.ownership === "finance" || v.ownership === "lease");
+  h += card("Coverage", "coverage", dl([["Options to price", (fin ? PKGS.slice(1) : PKGS).map(x => x[1]).join(", ")],
     ["Starts", c.effective_date]]));
   $("#review").innerHTML = h;
   $$("[data-goto]").forEach(b => b.onclick = () => go(STEPS.indexOf(b.dataset.goto)));
@@ -930,6 +900,7 @@ function renderReview(){
 // ─── Navigation + submit ───────────────────────────────────────────────────
 function go(n){
   S.step = Math.max(0, Math.min(n, STEPS.length - 1)); save();
+  if (STEPS[S.step] === "coverage") renderPkgInfo();
   $$("section.step").forEach((s, i) => s.classList.toggle("active", i === S.step));
   const visible = STEPS.length - 1;  // "done" isn't counted
   $("#progress").innerHTML = Array.from({length: visible}, (_, i) => `<span class="${i <= S.step ? "on" : ""}"></span>`).join("");
@@ -969,7 +940,7 @@ async function submit(){
     const r = await fetch("/api/quote-requests", {method: "POST", body: fd});
     const body = await r.json();
     if (r.status === 201) {
-      $("#refId").textContent = body.id;
+      $("#refId").textContent = body.id; $("#resultsLink").href = `/quote/${body.id}`;
       sessionStorage.removeItem("quoteIntake");
       go(STEPS.indexOf("done")); return;
     }

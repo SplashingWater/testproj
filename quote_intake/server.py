@@ -16,6 +16,7 @@ Routes
 """
 
 import argparse
+import hmac
 import html
 import http.server
 import json
@@ -44,6 +45,12 @@ AGENCY = {
     "name": os.environ.get("AGENCY_NAME", "Candor Insurance Services"),
     "ca_license_number": os.environ.get("AGENCY_CA_LICENSE", "0M47039"),
 }
+
+
+def agency_token():
+    """Shared secret for agency staff (price entry, request list, photos).
+    Without it those routes are switched off."""
+    return os.environ.get("AGENCY_TOKEN", "")
 
 
 def agency_line():
@@ -111,12 +118,19 @@ class Handler(http.server.BaseHTTPRequestHandler):
             with open(os.path.join(STATIC_DIR, "privacy-notice.md"), encoding="utf-8") as f:
                 return self._bytes(render_notice(f.read()).encode(), "text/html; charset=utf-8")
         if not parts or parts == ["index.html"]:
-            with open(os.path.join(STATIC_DIR, "index.html"), encoding="utf-8") as f:
-                page = f.read().replace("{{AGENCY_LINE}}", html.escape(agency_line()))
-            return self._bytes(page.encode(), "text/html; charset=utf-8")
+            return self._page("index.html")
+        if len(parts) == 2 and parts[0] == "quote":
+            return self._page("results.html")
+        if parts == ["agency"]:
+            return self._page("agency.html")
         if parts[:2] != ["api", "quote-requests"]:
             return self._json(404, {"error": "Not found"})
         try:
+            if len(parts) == 4 and parts[3] == "results":
+                # Public by its unguessable id; carries no personal details.
+                return self._json(200, self.store.results(parts[2]))
+            if not self._agency_ok():
+                return self._json(403, {"error": "Agency sign-in required"})
             if len(parts) == 2:
                 return self._json(200, {"quote_requests": self.store.list()})
             if len(parts) == 3:
@@ -131,8 +145,52 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self._json(404, {"error": "Not found"})
         return self._json(404, {"error": "Not found"})
 
+    def _page(self, name):
+        with open(os.path.join(STATIC_DIR, name), encoding="utf-8") as f:
+            page = f.read().replace("{{AGENCY_LINE}}", html.escape(agency_line()))
+        return self._bytes(page.encode(), "text/html; charset=utf-8")
+
+    def _agency_ok(self):
+        tok = agency_token()
+        got = self.headers.get("Authorization", "")
+        return bool(tok) and hmac.compare_digest(got.encode(), f"Bearer {tok}".encode())
+
+    def _small_json(self):
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            length = -1
+        if not 0 < length <= 65536:
+            raise ValueError("Bad request size")
+        data = json.loads(self.rfile.read(length))
+        if not isinstance(data, dict):
+            raise ValueError("Expected a JSON object")
+        return data
+
+    def _quote_action(self, request_id, action):
+        if action == "prices" and not self._agency_ok():
+            return self._json(403, {"error": "Agency sign-in required"})
+        try:
+            data = self._small_json()
+            if action == "prices":
+                term = data.get("term_months")
+                self.store.set_prices(request_id, str(data.get("carrier", "")),
+                                      int(term) if str(term).isdigit() else 0,
+                                      data.get("prices") or {}, data.get("quote_numbers") or {})
+            else:
+                self.store.set_choice(request_id, str(data.get("package", "")),
+                                      str(data.get("carrier", "")))
+        except KeyError:
+            return self._json(404, {"error": "Not found"})
+        except ValueError as e:
+            return self._json(422, {"error": str(e)})
+        return self._json(200, self.store.results(request_id))
+
     def do_POST(self):
         route = urlparse(self.path).path.rstrip("/")
+        m = re.fullmatch(r"/api/quote-requests/([^/]+)/(prices|choice)", route)
+        if m:
+            return self._quote_action(m.group(1), m.group(2))
         if route == "/api/license-scan":
             return self._license_scan()
         if route == "/api/vin-scan":
