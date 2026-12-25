@@ -215,6 +215,7 @@ def normalize(raw, today=None):
             "gender": c.choice(f"{p}.gender", _s(rd.get("gender")), GENDERS),
             "license_type": LICENSE_TYPE,
             "license_valid_3yr": rd.get("license_valid_3yr") is True,
+            "sr22_required": False,
             "relationship": c.choice(f"{p}.relationship",
                                      "self" if i == 0 else _s(rd.get("relationship")),
                                      RELATIONSHIPS),
@@ -236,6 +237,11 @@ def normalize(raw, today=None):
         }
         if d["license_state"] == "CA" and d["license_number"] and not CA_DL_RE.match(d["license_number"]):
             c.errors[f"{p}.license_number"] = "CA license numbers are 1 letter and 7 digits"
+        # Agency rule (Min, 2026-12-25): no SR-22 filings.
+        if rd.get("sr22_required") is not False:
+            c.errors[f"{p}.sr22_required"] = (
+                "We can't quote drivers who need an SR-22 filing right now"
+                if rd.get("sr22_required") is True else "Please answer")
         if rd.get("license_valid_3yr") is not True:
             c.errors[f"{p}.license_valid_3yr"] = (
                 "We can only quote drivers whose license has been valid for the last 3 years"

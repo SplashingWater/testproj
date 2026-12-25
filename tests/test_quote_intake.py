@@ -31,7 +31,7 @@ def valid(**over):
         "drivers": [{"first_name": "Pat", "last_name": "Lee", "date_of_birth": "1990-06-20",
                      "marital_status": "single", "license_number": "d123 4562",
                      "license_state": "CA", "clean_record": True,
-                     "license_valid_3yr": True, "gender": "female"}],
+                     "license_valid_3yr": True, "sr22_required": False, "gender": "female"}],
         "vehicles": [{"year": "2021", "make": "Toyota", "model": "Camry",
                       "plate_number": "8abc123", "plate_state": "CA", "ownership": "own", "tenure": "3_4_years",
                       "primary_use": "commute"}],
@@ -138,6 +138,14 @@ class SchemaTests(unittest.TestCase):
             schema.normalize(valid(other_claims=bad), today=TODAY)
         self.assertIn("claims.0.type", cm.exception.errors)
         self.assertIn("claims.0.when", cm.exception.errors)
+
+    def test_sr22_declines(self):
+        for v, msg in ((True, "SR-22"), (None, "Please answer")):
+            d = dict(valid()["drivers"][0], sr22_required=v)
+            with self.assertRaises(schema.ValidationError) as cm:
+                schema.normalize(valid(drivers=[d]), today=TODAY)
+            self.assertIn(msg, cm.exception.errors["drivers.0.sr22_required"])
+        self.assertFalse(schema.normalize(valid(), today=TODAY)["drivers"][0]["sr22_required"])
 
     def test_license_must_be_valid_3_years(self):
         d = dict(valid()["drivers"][0], license_valid_3yr=False)

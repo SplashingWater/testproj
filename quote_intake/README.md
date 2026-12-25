@@ -40,6 +40,7 @@ Tests: `python3 -m unittest tests.test_quote_intake`
    living together ("No" stops the quote). With 3+ drivers the customer picks
    each one's relationship to the primary insured, pre-filled from birth
    dates (16+ years younger = child, older = parent). No "other" relationship.
+   Up front, an SR-22 (financial responsibility filing) "Yes" stops the quote.
    Then: any hail/weather, theft/vandalism/fire or glass claims in 3 years
    (type, when, paid over $1,000). These never decline the quote.
 3. **Address & contact**: garaging address defaults to the main driver's

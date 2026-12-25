@@ -121,6 +121,8 @@ nav.footer .back{flex:0 0 96px}
       <div class="seg" data-radio="screen.incidents" data-opts="no:No, none|yes:Yes"></div><div class="err"></div></div>
     <div class="field"><span class="lbl">Does every driver have a valid license that hasn't been expired, suspended or revoked in the last 3 years?</span>
       <div class="seg" data-radio="screen.license_valid" data-opts="yes:Yes|no:No"></div><div class="err"></div></div>
+    <div class="field"><span class="lbl">Has a court or the DMV told any driver to file an SR-22 (proof of financial responsibility)?</span>
+      <div class="seg" data-radio="screen.sr22" data-opts="no:No|yes:Yes"></div><div class="err"></div></div>
     <div class="field"><span class="lbl">Are your cars paid off, financed or leased?</span>
       <div class="seg" data-radio="screen.ownership" data-opts="own:Paid off|finance:Financed|lease:Leased"></div>
       <div class="hint" style="font-size:13px;margin-top:4px">If your cars differ, you can change each one later.</div><div class="err"></div></div>
@@ -398,7 +400,7 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 // Kept in sessionStorage (cleared when the tab closes) so a reload doesn't
 // lose answers. Photos stay in memory only.
 const blankDriver = () => ({first_name:"",last_name:"",date_of_birth:"",marital_status:"",relationship:"",
-  license_number:"",license_state:"CA",age_first_licensed:"16",gender:"",clean_record:null,license_valid_3yr:null,_scanned:false});
+  license_number:"",license_state:"CA",age_first_licensed:"16",gender:"",clean_record:null,license_valid_3yr:null,sr22_required:null,_scanned:false});
 const blankVehicle = (own = "") => ({year:"",make:"",model:"",vin:"",plate_number:"",plate_state:"",ownership:own,primary_use:"commute",annual_miles:"10000",tenure:"",anti_theft:""});
 // Agency rule (Min, 2026-12-24): coverage starts today unless changed.
 const defaultEff = () => iso(new Date());
@@ -412,12 +414,13 @@ let S = JSON.parse(sessionStorage.getItem("quoteIntake") || "null") || {
   coverage: {package:"",bodily_injury:"100/300",property_damage:"100",uninsured_motorist:"match_bi",medical_payments:"5000",
     comprehensive_deductible:"500",collision_deductible:"500",rental:true,roadside:true,effective_date:defaultEff()},
   consent: false, _addrFromLicense: false, _licenseAddr: null,
-  screen: {incidents: null, ownership: "", license_valid: null, marital: "", family: null},
+  screen: {incidents: null, ownership: "", license_valid: null, sr22: null, marital: "", family: null},
   other_claims: {any: null, items: []},
 };
 S.screen ||= {incidents: null, ownership: ""};
 S.other_claims ||= {any: null, items: []};
 if (!("license_valid" in S.screen)) S.screen.license_valid = null;
+if (!("sr22" in S.screen)) S.screen.sr22 = null;
 if (!("marital" in S.screen)) Object.assign(S.screen, {marital: "", family: null});
 const photos = {};   // "license_front_0" -> Blob
 const save = () => sessionStorage.setItem("quoteIntake", JSON.stringify(S));
@@ -452,7 +455,7 @@ function bindStatic(){
   });
   togglePrior(); toggleCustom(); toggleGarage();
 }
-const BOOL_RADIOS = ["prior_insurance.currently_insured", "address.garaging_same_as_license", "screen.incidents", "screen.license_valid", "other_claims.any", "screen.family"];
+const BOOL_RADIOS = ["prior_insurance.currently_insured", "address.garaging_same_as_license", "screen.incidents", "screen.license_valid", "screen.sr22", "other_claims.any", "screen.family"];
 // Agency rule: garaging defaults to the main driver's license address and
 // the user confirms it. Without a license address they just type it.
 function toggleGarage(){
@@ -487,6 +490,11 @@ $("#form").addEventListener("input", e => {
   }
   if (el.name === "screen.marital") { S.screen._maritalTouched = true; applyMarital(v); return; }
   if (el.name === "screen.family" && v === false) showErrors({"screen.family": NOT_FAMILY});
+  if (el.name === "screen.sr22") {
+    // Agency rule (Min, 2026-12-25): no SR-22 / financial responsibility filings.
+    S.drivers.forEach(d => d.sr22_required = v); save();
+    if (v) showErrors({"screen.sr22": NOT_SR22});
+  }
   if (el.name === "screen.license_valid") {
     // Agency rule: valid license with no expiry, suspension or revocation in 3 years.
     S.drivers.forEach(d => d.license_valid_3yr = v); save();
@@ -590,7 +598,7 @@ function applyMarital(m){
     let sp = S.drivers.findIndex((d, i) => i > 0 && d.relationship === "spouse");
     if (sp < 0) {
       sp = S.drivers.length === 1 ? 1 : S.drivers.findIndex((d, i) => i > 0 && !d.relationship);
-      if (sp < 0 || sp >= S.drivers.length) { S.drivers.push({...blankDriver(), clean_record: S.screen.incidents == null ? null : !S.screen.incidents, license_valid_3yr: S.screen.license_valid}); sp = S.drivers.length - 1; }
+      if (sp < 0 || sp >= S.drivers.length) { S.drivers.push({...blankDriver(), clean_record: S.screen.incidents == null ? null : !S.screen.incidents, license_valid_3yr: S.screen.license_valid, sr22_required: S.screen.sr22}); sp = S.drivers.length - 1; }
       S.drivers[sp].relationship = "spouse"; S.drivers[sp]._relTouched = true;
     }
     S.drivers[sp].marital_status = m;
@@ -626,6 +634,7 @@ function suggestRelationship(i){
   const el = $(`[data-f="relationship"]`, card); el.value = guess; clearErr(el);
   $("[data-relhint]", card).textContent = "Guessed from the birth dates. Please check it.";
 }
+const NOT_SR22 = "Sorry, right now we can't quote drivers who need an SR-22 filing.";
 const NOT_VALID = "Sorry, we can only quote drivers whose license has been valid, with no expiration, suspension or revocation, for the last 3 years.";
 const NOT_CLEAN = "Sorry, we can only quote drivers with no accidents, tickets or DUIs in the last 3 years right now.";
 function removeItem(kind, i){
@@ -635,7 +644,7 @@ function removeItem(kind, i){
   prefixes.forEach(p => { for (let j = i; j < MAX; j++) { if (photos[p + (j + 1)]) photos[p + j] = photos[p + (j + 1)]; else delete photos[p + j]; } });
   save(); renderList(kind); if (kind === "drivers") autoMarital();
 }
-$("#addDriver").onclick = () => { S.drivers.push({...blankDriver(), clean_record: S.screen.incidents == null ? null : !S.screen.incidents, license_valid_3yr: S.screen.license_valid}); save(); renderList("drivers"); autoMarital(); $$("[data-driver]").at(-1).scrollIntoView({behavior:"smooth"}); };
+$("#addDriver").onclick = () => { S.drivers.push({...blankDriver(), clean_record: S.screen.incidents == null ? null : !S.screen.incidents, license_valid_3yr: S.screen.license_valid, sr22_required: S.screen.sr22}); save(); renderList("drivers"); autoMarital(); $$("[data-driver]").at(-1).scrollIntoView({behavior:"smooth"}); };
 $("#addVehicle").onclick = () => { S.vehicles.push(blankVehicle(S.screen.ownership)); save(); renderList("vehicles"); $$("[data-vehicle]").at(-1).scrollIntoView({behavior:"smooth"}); };
 
 // ─── Photos ────────────────────────────────────────────────────────────────
@@ -805,6 +814,8 @@ function validateStep(step){
     const spouses = S.drivers.filter((d, i) => i > 0 && d.relationship === "spouse").length;
     if (isMarried(S.screen.marital) && spouses === 0) e["screen.marital"] = "Please add your spouse or partner as a driver. " + NO_SPOUSE_LICENSE;
     if (spouses > 1) e["screen.marital"] = "Only one driver can be your spouse or partner";
+    if (S.screen.sr22 == null) e["screen.sr22"] = "Please answer";
+    else if (S.screen.sr22) e["screen.sr22"] = NOT_SR22;
     if (S.screen.license_valid == null) e["screen.license_valid"] = "Please answer";
     else if (!S.screen.license_valid) e["screen.license_valid"] = NOT_VALID;
   }
