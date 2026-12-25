@@ -92,7 +92,7 @@ def coverage_answers(c):
         "per_car": {
             "Collision": amount(c["collision_deductible"]),
             "Comprehensive": amount(c["comprehensive_deductible"]),
-            # MOTER offers $50 or $60 a day; the form only asks yes or no.
+            # Both are off in all three options today; $50 a day is MOTER's lower choice.
             "Rental Reimbursement": RENTAL if c["rental"] else None,
             "Roadside Assistance": "" if c["roadside"] else None,
             # Extras MOTER sells that aren't in any of our options.

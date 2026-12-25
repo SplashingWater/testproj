@@ -37,6 +37,9 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(mid["optional"]["Uninsured Motorist/Underinsured Motorist"], "$100,000/$300,000")
         self.assertEqual(top["per_car"]["Comprehensive"], "$250")
         self.assertEqual(top["per_car"]["Collision"], "$500")
+        for option in (mid, top):  # Min: never quote rental or other extras.
+            for extra in ("Rental Reimbursement", "Roadside Assistance", "Collision Deductible Waiver"):
+                self.assertIsNone(option["per_car"][extra])
 
     def test_financed_car_skips_the_minimum(self):
         car = dict(valid()["vehicles"][0], ownership="finance")
@@ -84,7 +87,7 @@ class PracticeRunTests(unittest.TestCase):
     def test_three_prices_and_quote_number(self):
         out = self.run_practice(record())
         self.assertEqual([out[k]["price"] for k in ("state_minimum", "standard", "premium")],
-                         ["401.25", "1650.75", "1871.25"])
+                         ["401.25", "1503.75", "1724.25"])
         for r in out.values():
             self.assertEqual((r["quote_number"], r["term_months"], r["sample"]),
                              ("9000001", 6, True))
@@ -95,7 +98,7 @@ class PracticeRunTests(unittest.TestCase):
             quote = store.get(request_id)["quotes"][0]
             self.assertEqual(quote["carrier"], command.SAMPLE_CARRIER)
             self.assertIn("NOT A REAL PRICE", quote["carrier"])
-            self.assertEqual(quote["prices"]["standard"], 1650.75)
+            self.assertEqual(quote["prices"]["standard"], 1503.75)
             self.assertEqual(set(quote["quote_numbers"].values()), {"9000001"})
 
     def test_family_two_cars_and_theft_claim(self):
