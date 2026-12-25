@@ -66,16 +66,18 @@ class SafetyTests(unittest.TestCase):
                 filler.run(record(), url)
 
     def test_price_must_be_clear(self):
-        self.assertEqual(str(filler.parse_price("Total $1,234.50 for 6 months")[0]), "1234.50")
-        for text in ("Price unavailable", "$0.00 for 6 months",
-                     "$500.00 for 6 months or $900.00 for 12 months"):
+        self.assertEqual(str(filler.parse_price("Total 6-month Premium\n$1,668.88\nFee $52.00")[0]), "1668.88")
+        for text in ("Total 6-month Premium\nPrice unavailable", "Total 6-month Premium\n$0.00", "$500.00",
+                     "Total 6-month Premium\n$5.00\nTotal 12-month Premium\n$9.00"):
             with self.assertRaises(filler.StepFailed):
                 filler.parse_price(text)
 
     def test_quote_number_from_the_footer(self):
-        self.assertEqual(filler.parse_quote_number("Quote #:\n5003892"), "5003892")
+        self.assertEqual(filler.parse_quote_number("Quote number: 5003892\nQuote #:\n5003892"), "5003892")
         with self.assertRaises(filler.StepFailed):
             filler.parse_quote_number("Quote #:")
+        with self.assertRaises(filler.StepFailed):
+            filler.parse_quote_number("Quote number: 5003892\nQuote #: 5003893")
 
 
 @unittest.skipUnless(HAS_BROWSER, "needs the playwright package")

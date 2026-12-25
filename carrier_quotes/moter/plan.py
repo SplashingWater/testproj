@@ -5,7 +5,7 @@ before a page is opened, so a person can deal with it instead of the software
 guessing on an insurance application.
 
 Page labels come from a walkthrough of MOTER's customer quote site on
-2026-12-24, Coverages included. The parts nobody has seen yet are listed in UNVERIFIED; check them
+2026-12-24, from Basic Info to Quote. The parts nobody has seen yet are listed in UNVERIFIED; check them
 against the real pages before any live use.
 """
 
@@ -15,8 +15,6 @@ UNVERIFIED = (
     "Add another driver: the form, and the relationship choices",
     "Follow-up questions for weather and glass claims",
     "Coverages page: how it looks with more than one car",
-    "Quote page: where the price is and how it is written",
-    "Going back from Quote to change coverages on the same quote",
     "How date boxes accept typed dates",
 )
 

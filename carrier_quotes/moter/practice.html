@@ -14,7 +14,7 @@ button{padding:8px 14px;margin:10px 8px 0 0}.pick{width:100%;text-align:left;mar
 <main id="m"></main><footer>Quote #: <span id="qn">0000001</span></footer>
 <script>
 // A plain stand-in with the same labels and kinds of control as the pages seen
-// on 2026-12-24. Quote and "Add another driver" are guesses.
+// on 2026-12-24. "Add another driver" is a guess.
 const M = document.getElementById("m"), broken = new URLSearchParams(location.search).get("break");
 const VINS = {"1HGCM82633A004352": ["2003", "Honda", "Accord"], "1M8GDM9AXKP042788": ["1989", "MCI", "Bus"]};
 const states = __STATES__;
@@ -96,11 +96,13 @@ function coverages(){ S.cov.bi ??= BI[1]; S.cov.pd ??= "$50,000";
       ..."coll" + i in S.cov && "comp" + i in S.cov ? [cover("road" + i, "Roadside Assistance"),
         cover("rent" + i, "Rental Reimbursement", "Rental Reimbursement Limit", () => ["$50/Day for 30 Days", "$60/Day for 30 Days"]), oem()] : [])),
     btn("Back", drivers), btn("Next: Quote", quote)); }
-function oem(){ const g = radio("Do you want OEM Total Care Package?", ["Yes", "No"]); g.setAttribute("role", "group"); return g; }
+function oem(){ return radio("Do you want OEM Total Care Package?", ["Yes", "No"]); }
 function quote(){ const score = v => [BI, PD[S.cov.bi], DED].reduce((n, l) => Math.max(n, l.indexOf(v) + 1), 1);
   const steps = Object.values(S.cov).reduce((n, v) => n + score(v), 0);
-  const price = `Sample price: $${(254.25 + 73.5 * steps).toFixed(2)} for 6 months`;
-  show(h("Your Quote"), el("p", {}, broken === "price" ? "Price unavailable" : price), btn("Back", coverages),
+  const [whole, cents] = (254.25 + 73.5 * steps).toFixed(2).split(".");
+  show(h(`${S.pni.split(" ")[0]}! Your Quote Is Ready`), h("Total 6-month Premium"),
+    broken === "price" ? h("Price unavailable") : el("h2", {}, `$${Number(whole).toLocaleString("en-US")}`, el("span", {}, "." + cents)),
+    el("p", {}, "Sample price, not a real one."), el("p", {}, "Quote number: 9000001"), btn("Back", coverages),
     btn("Next: Additional Info", () => { document.title = "WENT TOO FAR"; })); }
 basic();
 </script></body></html>

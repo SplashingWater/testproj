@@ -17,6 +17,8 @@ from .plan import build
 
 LOCAL_HOSTS = {"127.0.0.1", "localhost"}
 STEP_TIMEOUT_MS = 15_000
+# MOTER took 10 to 15 seconds to price each option.
+PRICE_TIMEOUT_MS = 60_000
 
 
 class LiveSiteDisabled(Exception):
@@ -36,20 +38,20 @@ def check_practice_url(url):
 
 def parse_price(text):
     """Return (price, months) from the quote page, or raise if unclear."""
-    found = set(re.findall(r"\$\s*(\d[\d,]*\.\d{2})\s*(?:for|/)\s*(\d+)\s*months?", text))
+    found = set(re.findall(r"Total (\d+)-month Premium\s*\$\s*(\d[\d,]*)\s*(\.\d{2})", text))
     if len(found) != 1:
         raise StepFailed(f"Quote: expected one total price, found {len(found)}")
-    amount, months = found.pop()
-    price = Decimal(amount.replace(",", ""))
+    months, amount, cents = found.pop()
+    price = Decimal(amount.replace(",", "") + cents)
     if price <= 0:
         raise StepFailed("Quote: the price is zero")
     return price, int(months)
 
 
 def parse_quote_number(text):
-    found = set(re.findall(r"Quote #:\s*(\d{5,})", text))
+    found = set(re.findall(r"Quote (?:#|number):\s*(\d{5,})", text))
     if len(found) != 1:
-        raise StepFailed("Could not read the quote number at the bottom of the page")
+        raise StepFailed("Could not read one clear quote number on the page")
     return found.pop()
 
 
@@ -70,9 +72,9 @@ class _Page:
     def fail(self, what):
         raise StepFailed(f"{self.where}: {what}")
 
-    def at(self, heading, where=None):
+    def at(self, heading, where=None, timeout=None):
         self.where = where or heading
-        self.page.get_by_role("heading", name=heading).first.wait_for()
+        self.page.get_by_role("heading", name=heading).first.wait_for(timeout=timeout)
 
     def text(self, label, value, scope=None):
         box = (scope or self.page).get_by_role("textbox", name=self._name(label)).first
@@ -91,6 +93,8 @@ class _Page:
             option.first.wait_for()
         except Exception:
             self.fail(f"\"{label}\" has no choice \"{choice}\"")
+        # MOTER can rename a dropdown once it has a value, so hold on to this one.
+        control = control.element_handle()
         option.first.click()
         shown = control.input_value() if role == "combobox" else control.inner_text()
         if choice not in shown:
@@ -232,13 +236,13 @@ def _price_option(p, answers, cars):
     for car in range(cars):
         for name, amount in answers["per_car"].items():
             p.coverage(name, amount, AMOUNT_LABELS.get(name), car)
-        package = p.page.get_by_role("group").filter(
+        package = p.page.get_by_role("radiogroup").filter(
             has_text="Do you want OEM Total Care Package?").nth(car)
         if package.count():
             package.get_by_role("radio", name="No", exact=True).check()
     _check_coverages(p, answers, cars)
     p.click("Next: Quote")
-    p.at("Your Quote", "Quote")
+    p.at("Your Quote Is Ready", "Quote", timeout=PRICE_TIMEOUT_MS)
     body = p.page.locator("body").inner_text()
     price, months = parse_price(body)
     return {"price": str(price), "term_months": months, "quote_number": parse_quote_number(body)}

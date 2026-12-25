@@ -18,6 +18,10 @@ request yet, so a sample price can't reach a customer.
 
 Tests: `python3 -m unittest tests.test_moter_quotes`
 
+MOTER keeps one quote number and only the last coverages entered. If a customer
+picks a different option, enter that option again before going further. MOTER
+calls the price "an initial estimate" that can change after Additional Info.
+
 ## When it stops
 
 - `NeedsReview`: MOTER has no truthful choice for an answer (rideshare use,
@@ -31,8 +35,8 @@ It never enters a Social Security number and never goes past the Quote page.
 ## Before any live use
 
 1. MOTER's written permission, and confirmation that the agency is paid.
-2. Check everything in `plan.UNVERIFIED` against the real pages. Quote and
-   "Add another driver" in the practice copy are guesses.
+2. Check everything in `plan.UNVERIFIED` against the real pages. "Add another
+   driver" in the practice copy is a guess.
 3. The customer's own consent to MOTER's calls and texts. Clicking Continue on
    Basic Info agrees to them.
 4. Then change the address check in `filler.py`, in its own reviewed change,
