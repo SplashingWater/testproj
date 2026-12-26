@@ -59,11 +59,30 @@ class PlanTests(unittest.TestCase):
 
 
 class SafetyTests(unittest.TestCase):
-    def test_live_site_is_refused(self):
+    def test_practice_and_live_runs_stay_on_their_own_site(self):
+        for url in ("http://quote.moterinsurance.com/", "https://quote.moterinsurance.com.example.com/",
+                    "https://agent.moterinsurance.com/", "http://127.0.0.1/"):
+            with self.assertRaises(filler.WrongSite):
+                filler.run(record(), url, live=True)
         for url in ("https://quote.moterinsurance.com/", "https://agent.moterinsurance.com/",
                     "http://127.0.0.1.example.com/", "http://localhost@moterinsurance.com/"):
-            with self.assertRaises(filler.LiveSiteDisabled):
+            with self.assertRaises(filler.WrongSite):
                 filler.run(record(), url)
+
+    def test_live_run_refuses_pages_nobody_has_checked(self):
+        two_cars = [dict(valid()["vehicles"][0]), dict(valid()["vehicles"][0], vin="1M8GDM9AXKP042788")]
+        claim = {"any": True, "items": [{"type": "glass", "when": "1_2yrs", "paid_over_1000": "no"}]}
+        main = dict(valid()["drivers"][0], marital_status="married")
+        for rec in (record(vehicles=two_cars), record(other_claims=claim),
+                    record(drivers=[main, spouse()])):
+            with self.assertRaises(NeedsReview):
+                filler.run(rec, filler.LIVE_URL, live=True)
+
+    def test_sample_prices_cannot_be_saved_as_real(self):
+        sample = {"standard": {"status": "quoted", "sample": True, "price": "1.00",
+                               "term_months": 6, "quote_number": "9000001"}}
+        with self.assertRaises(ValueError):
+            command.save(None, "qr_x", command.CARRIER, sample)
 
     def test_price_must_be_clear(self):
         self.assertEqual(str(filler.parse_price("Total 6-month Premium\n$1,668.88\nFee $52.00")[0]), "1668.88")
@@ -102,6 +121,29 @@ class PracticeRunTests(unittest.TestCase):
             self.assertIn("NOT A REAL PRICE", quote["carrier"])
             self.assertEqual(quote["prices"]["standard"], 1503.75)
             self.assertEqual(set(quote["quote_numbers"].values()), {"9000001"})
+
+    def test_live_run_leaves_continue_to_a_person(self):
+        real, waits = filler._Page.at, []
+
+        def person(page, heading, where=None, timeout=None):
+            if where and "waiting for someone" in where:
+                waits.append(page.page.get_by_role("heading", name=heading).count())
+                page.click("Continue")
+            real(page, heading, where, timeout)
+
+        with tempfile.TemporaryDirectory() as folder, practice_site.serve() as url:
+            store = command.QuoteStore(folder)
+            request_id = store.create(record(), {})["id"]
+            launch = "playwright.sync_api.BrowserType.launch"
+            from playwright.sync_api import BrowserType
+            hidden = BrowserType.launch
+            with mock.patch.object(filler, "LIVE_URL", url), \
+                    mock.patch.object(filler._Page, "at", person), \
+                    mock.patch(launch, lambda self, headless: hidden(self, headless=True)):
+                command.live(folder, request_id)
+            self.assertEqual(waits, [0])  # still on Basic Info when the person clicks
+            quote = store.get(request_id)["quotes"][0]
+            self.assertEqual((quote["carrier"], quote["prices"]["standard"]), ("MOTER", 1503.75))
 
     def test_family_two_cars_and_theft_claim(self):
         cars = [dict(valid()["vehicles"][0], year="2003", make="Honda", model="Accord"),

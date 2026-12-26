@@ -4,8 +4,8 @@ Takes a quote request saved by `quote_intake`, enters it on MOTER's quote
 pages, prices California minimum, Standard and Premium on the same quote, and
 saves each price with MOTER's quote number (from the bottom of the page).
 
-**It only runs on the practice copy.** `filler.run()` refuses any address that
-isn't this computer, because MOTER hasn't given written permission.
+A practice run uses a copy of the pages on this computer. A live run uses
+MOTER's customer site, https://quote.moterinsurance.com/, and nothing else.
 
 ## Try it
 
@@ -13,8 +13,21 @@ isn't this computer, because MOTER hasn't given written permission.
     python3 -m carrier_quotes.moter          # add --show to watch
 
 This creates Bobby Dots, an invented customer, in `~/.quote_intake/practice`
-and saves the prices as "SAMPLE - NOT A REAL PRICE". No command prices a real
-request yet, so a sample price can't reach a customer.
+and saves the prices as "SAMPLE - NOT A REAL PRICE". They can't be saved on a
+customer's request.
+
+## Live run
+
+    python3 -m carrier_quotes.moter --live REQUEST_ID
+
+The request ID is on the agency page. A window opens and fills in Basic Info.
+**Someone at the computer then clicks Continue**, because that click agrees to
+calls and texts from MOTER; only do it if the customer has agreed to that. The
+rest runs by itself and stops at the Quote page. The prices go on the
+customer's results page. Each run starts a new quote at MOTER.
+
+For now a live run takes one driver, one car and no claims, because the other
+pages haven't been checked on the real site.
 
 Tests: `python3 -m unittest tests.test_moter_quotes`
 
@@ -32,12 +45,9 @@ calls the price "an initial estimate" that can change after Additional Info.
 
 It never enters a Social Security number and never goes past the Quote page.
 
-## Before any live use
+## Still to do
 
-1. MOTER's written permission, and confirmation that the agency is paid.
-2. Check everything in `plan.UNVERIFIED` against the real pages. "Add another
-   driver" in the practice copy is a guess.
-3. The customer's own consent to MOTER's calls and texts. Clicking Continue on
-   Basic Info agrees to them.
-4. Then change the address check in `filler.py`, in its own reviewed change,
-   and drop `"sample": True` only for real prices.
+1. Check everything in `plan.UNVERIFIED` against the real pages, then loosen
+   `filler.check_seen`.
+2. Ask customers in the form whether MOTER may call or text them.
+3. Move to MOTER's partner site once the agency has a sign-in.
