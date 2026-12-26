@@ -1,22 +1,27 @@
-"""Practice run: price Bobby Dots, an invented customer, on the practice copy.
+"""Price a quote request at three coverage levels on MOTER.
 
-    python3 -m carrier_quotes.moter
+    python3 -m carrier_quotes.moter                       practice run
+    python3 -m carrier_quotes.moter --live REQUEST_ID     MOTER's customer site
 
-It creates its own request in a separate practice folder and saves the sample
-prices there. There is deliberately no command that takes a real request: a
-sample price must never land on a customer's page.
+A practice run uses an invented customer, Bobby Dots, and keeps its sample
+prices in a separate folder. A live run takes one saved request and puts the
+real prices on that customer's results page. The two never mix: a sample price
+can't land on a customer's page.
 """
 
 import argparse
 import os
+import sys
 
 from quote_intake.schema import california_today, normalize
 from quote_intake.storage import QuoteStore
 
 from . import filler, practice_site
+from .plan import NeedsReview
 
 PRACTICE_DIR = os.path.expanduser("~/.quote_intake/practice")
 SAMPLE_CARRIER = "SAMPLE - NOT A REAL PRICE"
+CARRIER = "MOTER"
 
 
 def bobby_dots():
@@ -42,30 +47,58 @@ def practice(data_dir, headless=True):
     record = bobby_dots()
     with practice_site.serve() as url:
         results = filler.run(record, url, headless=headless)
-    quoted = {k: r for k, r in results.items() if r["status"] == "quoted"}
-    terms = {r["term_months"] for r in quoted.values()}
-    if len(terms) != 1:
-        raise filler.StepFailed("Quote: the options came back with different policy lengths")
     store = QuoteStore(data_dir)
     request_id = store.create(record, {})["id"]
-    store.set_prices(request_id, SAMPLE_CARRIER, terms.pop(),
-                     {k: r["price"] for k, r in quoted.items()},
-                     {k: r["quote_number"] for k, r in quoted.items()})
+    save(store, request_id, SAMPLE_CARRIER, results)
     return store, request_id
 
 
+def live(data_dir, request_id):
+    """Price one saved request on MOTER's customer site and save the prices."""
+    store = QuoteStore(data_dir)
+    results = filler.run(store.get(request_id), filler.LIVE_URL, live=True)
+    save(store, request_id, CARRIER, results)
+    return store
+
+
+def save(store, request_id, carrier, results):
+    quoted = {k: r for k, r in results.items() if r["status"] == "quoted"}
+    if any(r["sample"] != (carrier == SAMPLE_CARRIER) for r in quoted.values()):
+        raise ValueError("Sample prices and real prices can't be mixed")
+    terms = {r["term_months"] for r in quoted.values()}
+    if len(terms) != 1:
+        raise filler.StepFailed("Quote: the options came back with different policy lengths")
+    store.set_prices(request_id, carrier, terms.pop(),
+                     {k: r["price"] for k, r in quoted.items()},
+                     {k: r["quote_number"] for k, r in quoted.items()})
+
+
 def main():
-    ap = argparse.ArgumentParser(description="Practice run with an invented customer")
-    ap.add_argument("--data-dir", default=PRACTICE_DIR)
-    ap.add_argument("--show", action="store_true", help="open a browser window and watch")
+    ap = argparse.ArgumentParser(description="Price a request at three levels on MOTER")
+    ap.add_argument("--live", metavar="REQUEST_ID", help="price this saved request on MOTER's site")
+    ap.add_argument("--data-dir", help="where requests are saved")
+    ap.add_argument("--show", action="store_true", help="practice run: open a window and watch")
     args = ap.parse_args()
-    store, request_id = practice(args.data_dir, headless=not args.show)
-    quote = store.get(request_id)["quotes"][0]
+    data_dir = args.data_dir or (None if args.live else PRACTICE_DIR)
+    try:
+        if args.live:
+            request_id, carrier = args.live, CARRIER
+            store = live(data_dir, request_id)
+        else:
+            carrier = SAMPLE_CARRIER
+            store, request_id = practice(data_dir, headless=not args.show)
+    except KeyError:
+        sys.exit(f"There is no saved request called {args.live}")
+    except (NeedsReview, filler.StepFailed) as e:
+        sys.exit(f"Stopped, and no prices were saved. {e}")
+    quote = next(q for q in store.get(request_id)["quotes"] if q["carrier"] == carrier)
     print(quote["carrier"])
     for package, price in quote["prices"].items():
-        print(f"  {package}: ${price:,.2f} for {quote['term_months']} months, "
-              f"quote number {quote['quote_numbers'][package]}")
-    print(f"See it in the app: python3 -m quote_intake.server --data-dir {args.data_dir}")
+        print(f"  {package}: " + ("not available" if price is None else
+              f"${price:,.2f} for {quote['term_months']} months, "
+              f"quote number {quote['quote_numbers'][package]}"))
+    folder = f" --data-dir {data_dir}" if data_dir else ""
+    print(f"See it in the app: python3 -m quote_intake.server{folder}")
     print(f"then open http://127.0.0.1:8780/quote/{request_id}")
 
 
