@@ -26,11 +26,15 @@ Tests: `python3 -m unittest tests.test_quote_intake`
    above answers are true" with Confirm / Deny. Only Confirm sets the driver
    answers; Deny stops the quote with the agency phone number. The wording
    and confirmation time are saved as `screening` on the request.
-1. **Drivers**: photo of the back of each license (PDF417 barcode). The
-   front is asked for only if the barcode can't be read; if neither can be
-   read, the customer types the details. Every photo slot has a Remove button;
-   removing a photo clears the details read from it (not ones the customer
-   changed), and a scan still running for it is ignored. The barcode fills name, date of birth, license number and state,
+1. **Drivers**: photo of the front of each driver's license (Min,
+   2026-12-28). Two places show at the top ("Your license" and "Second
+   driver's license (if any)"); "Add more driver's license" adds another
+   place each time (up to 6). Only a photo creates a driver; empty places can
+   be removed. The front is read with the AI read (needs the API key); if it
+   can't be read, the customer types the details. "No photo? Add a driver by
+   typing" adds a driver without a photo. Removing a photo clears the details
+   read from it (not ones the customer changed) and removes a driver that has
+   no typed details; a read still running for it is ignored. The read fills name, date of birth, license number and state,
    and the main driver's address. The user checks and edits, then answers
    what the card doesn't hold: marital status, age first licensed (pre-filled
    at 16, can be raised up to 55; years licensed is worked out from it), and whether
@@ -79,9 +83,11 @@ Tests: `python3 -m unittest tests.test_quote_intake`
   `AGENCY_CA_LICENSE`) show on the form and are saved on
   every record (needed on written quotes and quote emails).
 
-## Reading the license
+## Reading the license and VIN
 
-`license.scan()` tries, in order:
+The form sends only the front of each license, which `license.scan()` reads
+with step 3 below. (`license.scan()` still accepts back/barcode input, which
+the form no longer sends.) `vin.scan()` tries, in order:
 
 1. Barcode text decoded in the browser (`BarcodeDetector`, Chrome on
    Android/desktop; not iOS Safari).

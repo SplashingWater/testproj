@@ -26,7 +26,7 @@ Most information comes from you, through the app and the photos you upload. We m
 
 - **Other people on the policy,** such as a spouse or household member who adds you as a driver.
 - **Vehicle data services,** which read the plate number and VIN from your photos, and look up your vehicle's year, make and model from its VIN (for example, the U.S. government's NHTSA VIN decoder, which receives only the VIN).
-- **Technology providers** that read the text and barcodes on your license and VIN photos for us.
+- **Technology providers** that read the text on your license photos, and the text and barcodes on your VIN photos, for us.
 - **Insurance companies we represent,** which may order your motor vehicle record, claims history (such as a CLUE report) or similar reports when they decide whether to insure you and at what price.
 - **Insurance-support organizations and consumer reporting agencies** that prepare those reports. Information in a report from an insurance-support organization may be kept by that organization and disclosed to others.
 
