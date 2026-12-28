@@ -15,6 +15,7 @@ Everything returned is a suggestion: the form shows it for the user to check.
 
 import base64
 import json
+import sys
 import re
 from datetime import date
 
@@ -167,6 +168,22 @@ AI_MODEL = "claude-opus-5-5"
 AI_MIMES = {"image/jpeg", "image/png", "image/webp"}
 
 
+def ai_error_text(e):
+    """A plain reason for a failed AI read (never includes the photo or key)."""
+    name, msg = type(e).__name__, str(e)
+    if name == "AuthenticationError" or "api_key" in msg or "API key" in msg or "auth" in msg.lower():
+        return "no working Anthropic API key in the window that started the server"
+    if name in ("APIConnectionError", "APITimeoutError"):
+        return "couldn't reach the Anthropic API (internet connection)"
+    if name == "NotFoundError":
+        return "the AI model wasn't found for this API key"
+    if name == "PermissionDeniedError":
+        return "this API key isn't allowed to use the model"
+    if name == "RateLimitError":
+        return "API usage limit reached (check credits)"
+    return name
+
+
 def ai_available():
     try:
         import anthropic  # noqa: F401
@@ -233,16 +250,22 @@ def scan(barcode_text="", back=None, front=None, front_mime="image/jpeg", today=
         if text:
             fields, source = parse_aamva(text), "barcode"
     ai_error = None
-    if not fields and front and ai_available():
+    if not fields and front and not ai_available():
+        ai_error = "the anthropic package isn't installed"
+    elif not fields and front:
         try:
             fields, source = read_front_with_ai(front, front_mime), "photo_ai"
+            if not fields:
+                ai_error = "the photo couldn't be read"
         except Exception as e:  # credentials missing, network, bad JSON
-            ai_error = type(e).__name__
+            ai_error = ai_error_text(e)
     warnings = []
     if not fields:
-        return {"source": None, "fields": None,
-                "warnings": ["We couldn't read the license. Please type the details."]
-                + ([f"AI read failed ({ai_error})"] if ai_error else [])}
+        if ai_error:
+            # Shown to the agency in the server window to tell setup problems apart.
+            print(f"license-scan: automatic read failed: {ai_error}", file=sys.stderr)
+        return {"source": None, "fields": None, "reason": ai_error or "",
+                "warnings": ["We couldn't read the license. Please type the details."]}
     exp = fields.get("license_expires")
     if exp and exp < today.isoformat():
         warnings.append("This license looks expired. Carriers need a valid license.")

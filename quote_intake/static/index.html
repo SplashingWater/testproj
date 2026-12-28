@@ -938,7 +938,8 @@ async function scanLicense(i){
   catch { if (photoGen[key] === gen) msg.innerHTML = `<div class="notice warn">Couldn't reach the server. You can type the details below.</div>`; return; }
   if (photoGen[key] !== gen || S.drivers[i] !== d) return;  // photo removed or replaced meanwhile
   if (!res.fields) {
-    msg.innerHTML = `<div class="notice warn">We couldn't read this license photo. Please type the details below, or retake the photo.</div>`; return;
+    msg.innerHTML = `<div class="notice warn">We couldn't read this license photo. Please type the details below, or retake the photo.</div>`
+      + (res.reason ? `<div class="hint" style="font-size:12px;margin-top:4px">Reason: ${esc(res.reason)}</div>` : ""); return;
   }
   const f = res.fields;
   d._filled = {};
