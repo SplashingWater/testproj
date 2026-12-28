@@ -21,7 +21,7 @@ Tests: `python3 -m unittest tests.test_quote_intake`
    or DUIs in 3 years ("Yes" declines the quote), and whether the cars are
    paid off, financed or leased (applied to each car, changeable per car).
    Screening (Min, 2026-12-28): five questions with fixed answers shown as
-   ticked boxes (family Yes; accidents/tickets/DUI "No, none"; license
+   ticked boxes (family Yes; accidents/tickets/DUI No; license
    problems No; SR-22 No; own/finance/lease all cars Yes), then "I confirm all
    above answers are true" with Confirm / Deny. Only Confirm sets the driver
    answers; Deny stops the quote with the agency phone number. The wording
