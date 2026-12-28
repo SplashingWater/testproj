@@ -6,6 +6,8 @@ holding up the form; the customer can always type the details instead.
 """
 
 import json
+import ssl
+import sys
 import threading
 import urllib.error
 import urllib.request
@@ -39,16 +41,31 @@ def decode(vin, fetch=None):
     try:
         data = (fetch or _fetch)(vin)
         result = parse_vpic(data)
-    except Exception:
+    except Exception as e:
+        # Log only the kind of failure (never the VIN), e.g. a missing
+        # root certificate (SSLCertVerificationError) vs. a timeout.
+        print(f"vin-decode lookup failed: {type(e).__name__}", file=sys.stderr)
         return None
+    if not result:
+        print("vin-decode: no year/make for this VIN", file=sys.stderr)
     if result:
         with _lock:
             _cache[vin] = result
     return result
 
 
+def _ssl_context():
+    """Use certifi's root certificates when installed. The python.org
+    installer for macOS doesn't set up system certificates by itself."""
+    try:
+        import certifi
+        return ssl.create_default_context(cafile=certifi.where())
+    except ImportError:
+        return ssl.create_default_context()
+
+
 def _fetch(vin):
     req = urllib.request.Request(VPIC_URL.format(vin=vin),
                                  headers={"User-Agent": "quote-intake/1.0", "Accept": "application/json"})
-    with urllib.request.urlopen(req, timeout=TIMEOUT_SECONDS) as r:
+    with urllib.request.urlopen(req, timeout=TIMEOUT_SECONDS, context=_ssl_context()) as r:
         return json.loads(r.read(1_000_000))
