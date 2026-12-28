@@ -329,6 +329,7 @@ nav.footer .back{flex:0 0 96px}
         <strong>License plate photo</strong><span>back of the car</span></label>
     </div>
     <div data-vinmsg></div>
+    <div data-platemsg></div>
     <details class="vinguide" open>
       <summary>Where do I find the VIN?</summary>
       <p>The VIN is 17 letters and numbers. Look in one of these two places:</p>
@@ -355,6 +356,7 @@ nav.footer .back{flex:0 0 96px}
     </div>
     <div class="field"><label class="lbl">VIN <span class="hint">(filled from the photo, or type it)</span></label>
       <input type="text" data-f="vin" autocapitalize="characters" autocomplete="off" maxlength="20"><div class="err"></div></div>
+    <div data-decodemsg></div>
     <div class="row">
       <div class="field" style="flex:.8"><label class="lbl">Year</label><input type="number" data-f="year" inputmode="numeric" min="1981"><div class="err"></div></div>
       <div class="field"><label class="lbl">Make</label><input type="text" data-f="make" list="makes" autocomplete="off"><div class="err"></div></div>
@@ -551,7 +553,7 @@ function renderList(kind){
         item[f] = v; save(); clearErr(el); el.closest(".field").classList.remove("prefilled");
         if (f === "clean_record" && v === false) showErrors({[`drivers.${i}.clean_record`]: NOT_CLEAN});
         if (kind === "drivers") updateYearsNote(card, item);
-        if (f === "vin") item._vin_source = "";
+        if (f === "vin") { item._vin_source = ""; decodeVin(i); }
         if (f === "tenure") item._tenureTouched = true;
         if (f === "relationship") { item._relTouched = true; $("[data-relhint]", card) && ($("[data-relhint]", card).textContent = ""); }
         if (kind === "drivers" && f === "date_of_birth") { if (i === 0) S.drivers.forEach((_, j) => suggestRelationship(j)); else suggestRelationship(i); }
@@ -675,6 +677,7 @@ function setupPhoto(ph, kind, i){
     photos[key] = blob; showThumb(ph, blob, kind, i);
     if (kind === "drivers") scanLicense(i, ph.dataset.photo, barcode);
     if (ph.dataset.photo === "vin") scanVin(i, barcode);
+    if (ph.dataset.photo === "plate") scanPlate(i);
   });
 }
 function showThumb(ph, blob, kind, i){
@@ -709,9 +712,19 @@ function removePhoto(kind, i, slot){
     const v = S.vehicles[i];
     if (v._vin_filled && v.vin === v._vin_filled) {
       v.vin = ""; const el = $(`[data-f="vin"]`, card); el.value = ""; el.closest(".field").classList.remove("prefilled");
+      clearDecoded(card, i);
     }
     v._vin_filled = ""; v._vin_source = "";
     $("[data-vinmsg]", card).innerHTML = "";
+  } else if (slot === "plate") {
+    const v = S.vehicles[i], filled = v._plate_filled || {};
+    Object.entries(filled).forEach(([k, val]) => {
+      if (v[k] !== val) return;  // the customer changed it, so keep theirs
+      v[k] = "";
+      const el = $(`[data-f="${k}"]`, card); if (el) { el.value = v[k]; el.closest(".field").classList.remove("prefilled"); }
+    });
+    v._plate_filled = {};
+    $("[data-platemsg]", card).innerHTML = "";
   }
   save();
 }
@@ -770,7 +783,7 @@ async function scanVin(i, barcode){
   catch { if (photoGen[`vin_${i}`] === gen) msg.innerHTML = `<div class="notice warn">Couldn't reach the server. You can type the VIN below.</div>`; return; }
   if (photoGen[`vin_${i}`] !== gen) return;  // photo removed or replaced meanwhile
   if (!res.vin) { msg.innerHTML = res.warnings.map(w => `<div class="notice warn">${esc(w)}</div>`).join(""); return; }
-  v.vin = res.vin; v._vin_source = res.source; v._vin_filled = res.vin; save();
+  v.vin = res.vin; v._vin_source = res.source; v._vin_filled = res.vin; save(); decodeVin(i);
   const el = $(`[data-f="vin"]`, card); el.value = res.vin; clearErr(el); el.closest(".field").classList.add("prefilled");
   msg.innerHTML = [`<div class="notice ok">VIN read from the ${res.source === "barcode" ? "barcode" : "photo"}. Please check it.</div>`]
     .concat(res.warnings.map(w => `<div class="notice warn">${esc(w)}</div>`)).join("");
@@ -781,6 +794,71 @@ async function scanVin(i, barcode){
 function showFront(card, i){
   const d = S.drivers[i];
   $('[data-photo="license_front"]', card).classList.toggle("hidden", !(d._needFront || photos[`license_front_${i}`]));
+}
+// Min (2026-12-28): year, make and model come from the VIN (NHTSA's decoder,
+// via our server). Runs for a typed VIN too once the check digit passes.
+// Never overwrites what the customer typed; says so if it doesn't match.
+const VIN_W = [8,7,6,5,4,3,2,10,0,9,8,7,6,5,4,3,2];
+const VIN_T = c => /\d/.test(c) ? +c : "ABCDEFGH".includes(c) ? "ABCDEFGH".indexOf(c) + 1
+  : "JKLMN".includes(c) ? "JKLMN".indexOf(c) + 1 : c === "P" ? 7 : c === "R" ? 9 : "STUVWXYZ".indexOf(c) + 2;
+function vinOk(v){
+  if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(v)) return false;
+  const r = [...v].reduce((s, c, k) => s + VIN_T(c) * VIN_W[k], 0) % 11;
+  return v[8] === (r === 10 ? "X" : String(r));
+}
+async function decodeVin(i){
+  const v = S.vehicles[i], vin = v.vin, card = $(`[data-vehicle][data-index="${i}"]`);
+  if (!vinOk(vin) || v._decodedVin === vin) return;
+  let res;
+  try { res = await (await fetch(`/api/vin-decode/${vin}`)).json(); } catch { return; }
+  if (S.vehicles[i] !== v || v.vin !== vin || !res.vehicle) return;  // VIN changed meanwhile, or no answer
+  v._decodedVin = vin;
+  const got = res.vehicle, filled = v._decoded || {}, clash = [];
+  v._decoded = {};
+  ["year", "make", "model"].forEach(k => {
+    if (!got[k]) return;
+    const cur = String(v[k] ?? "").trim();
+    if (cur && cur !== filled[k] && cur.toLowerCase() !== got[k].toLowerCase()) { clash.push(got[k]); return; }
+    const el = $(`[data-f="${k}"]`, card);
+    el.value = got[k]; el.dispatchEvent(new Event("input", {bubbles: true}));  // runs the year-based defaults
+    el.closest(".field").classList.add("prefilled"); v._decoded[k] = got[k];
+  });
+  save();
+  const msg = $("[data-decodemsg]", card);
+  msg.innerHTML = clash.length
+    ? `<div class="notice warn">This VIN is a ${esc([got.year, got.make, got.model].filter(Boolean).join(" "))}, which doesn't match what's entered. Please check the year, make and model.</div>`
+    : `<div class="notice ok">Year, make and model filled in from the VIN. Please check them.</div>`;
+}
+function clearDecoded(card, i){
+  const v = S.vehicles[i], filled = v._decoded || {};
+  Object.entries(filled).forEach(([k, val]) => {
+    if (v[k] !== val) return;  // the customer changed it, so keep theirs
+    const el = $(`[data-f="${k}"]`, card); el.value = ""; el.dispatchEvent(new Event("input", {bubbles: true}));
+    el.closest(".field").classList.remove("prefilled");
+  });
+  v._decoded = {}; v._decodedVin = ""; $("[data-decodemsg]", card).innerHTML = "";
+}
+// Plates have no barcode: the server reads them with the AI photo read when
+// an API key is set up. Otherwise the customer types the plate.
+async function scanPlate(i){
+  const card = $(`[data-vehicle][data-index="${i}"]`), msg = $("[data-platemsg]", card), v = S.vehicles[i];
+  const key = `plate_${i}`, gen = photoGen[key];
+  msg.innerHTML = `<div class="notice busy">Reading the plate…</div>`;
+  const fd = new FormData(); fd.append("photo", photos[key], "plate.jpg");
+  let res;
+  try { res = await (await fetch("/api/plate-scan", {method: "POST", body: fd})).json(); }
+  catch { if (photoGen[key] === gen) msg.innerHTML = `<div class="notice warn">Couldn't reach the server. You can type the plate below.</div>`; return; }
+  if (photoGen[key] !== gen) return;  // photo removed or replaced meanwhile
+  if (!res.plate) { msg.innerHTML = res.warnings.map(w => `<div class="notice warn">${esc(w)}</div>`).join(""); return; }
+  v._plate_filled = {};
+  [["plate_number", res.plate], ["plate_state", res.state]].forEach(([k, val]) => {
+    if (!val) return;
+    const el = $(`[data-f="${k}"]`, card);
+    if (k === "plate_state" && ![...el.options].some(o => o.value === val)) return;
+    v[k] = val; v._plate_filled[k] = val; el.value = val; clearErr(el); el.closest(".field").classList.add("prefilled");
+  });
+  save();
+  msg.innerHTML = res.warnings.map(w => `<div class="notice ok">${esc(w)}</div>`).join("");
 }
 async function scanLicense(i, side, barcode){
   const card = $(`[data-driver][data-index="${i}"]`), msg = $("[data-scanmsg]", card);

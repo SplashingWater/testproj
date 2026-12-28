@@ -274,6 +274,24 @@ class VinTests(unittest.TestCase):
         self.assertIn("vehicles.0.vin", cm.exception.errors)
 
 
+class VehicleDataTests(unittest.TestCase):
+    def test_decode_and_plate_parse(self):
+        from quote_intake import plate, vehicle_data
+        sent = []
+        def fake(vin):
+            sent.append(vin)
+            return {"Results": [{"ModelYear": "2003", "Make": "HONDA", "Model": "Accord"}]}
+        self.assertEqual(vehicle_data.decode("1hgcm82633a004352", fetch=fake),
+                         {"year": "2003", "make": "HONDA", "model": "Accord"})
+        self.assertEqual(sent, ["1HGCM82633A004352"])  # only the VIN is sent
+        self.assertIsNone(vehicle_data.decode("1HGCM82633A004353", fetch=fake))  # bad check digit
+        self.assertIsNone(vehicle_data.decode("2HGCM82633A004352", fetch=lambda v: 1 / 0))
+        self.assertEqual(plate.parse_result({"found": True, "all_clear": True, "plate": "8abc 123", "state": "ca"}),
+                         ("8ABC123", "CA", True))
+        self.assertEqual(plate.parse_result({"found": True, "all_clear": False, "plate": "8AB?123", "state": "CA"}),
+                         ("", "", False))
+
+
 class StoreTests(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
@@ -463,6 +481,13 @@ class ServerTests(unittest.TestCase):
         status, body = self.post("/api/quote-requests", {"data": json.dumps({"consent": True})}, {})
         self.assertEqual(status, 422)
         self.assertIn("drivers", body["fields"])
+
+    def test_plate_and_vin_decode_endpoints(self):
+        status, body = self.post("/api/plate-scan", {}, {"photo": JPEG})
+        self.assertEqual((status, body["plate"]), (200, ""))
+        self.assertTrue(body["warnings"])
+        status, raw = self.get("/api/vin-decode/NOTAVIN", token=None)
+        self.assertEqual((status, json.loads(raw)), (200, {"vehicle": None}))
 
     def test_vin_scan_endpoint(self):
         status, body = self.post("/api/vin-scan", {"barcode": "I1HGCM82633A004352"}, {"photo": JPEG})

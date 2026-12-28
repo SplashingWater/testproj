@@ -45,6 +45,10 @@ Tests: `python3 -m unittest tests.test_quote_intake`
    dates (16+ years younger = child, older = parent). No "other" relationship.
    Up front, an SR-22 (financial responsibility filing) "Yes" stops the quote.
    Vehicles: VIN photo first (required; typing allowed), then plate photo.
+   The plate number and state are read from the plate photo with the AI
+   read (needs the API key). Year, make and model come from the VIN via
+   NHTSA's free vPIC decoder (`GET /api/vin-decode/<vin>`, only the VIN is
+   sent); a mismatch with what the customer typed is flagged, not overwritten.
    A "Where do I find the VIN?" guide shows the door-frame sticker and the
    windshield corner, with photo tips.
    Then: any hail/weather, theft/vandalism/fire or glass claims in 3 years

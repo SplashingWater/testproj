@@ -29,7 +29,7 @@ from email.parser import BytesParser
 from email.policy import HTTP
 from urllib.parse import urlparse
 
-from . import license, vin
+from . import license, plate, vehicle_data, vin
 from .schema import ValidationError, normalize
 from .storage import MAX_PHOTO_BYTES, PhotoError, QuoteStore, sniff_image
 
@@ -123,6 +123,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self._page("results.html")
         if parts == ["agency"]:
             return self._page("agency.html")
+        if len(parts) == 3 and parts[:2] == ["api", "vin-decode"]:
+            # Year, make and model for a VIN (only the VIN goes to NHTSA).
+            return self._json(200, {"vehicle": vehicle_data.decode(parts[2])})
         if parts[:2] != ["api", "quote-requests"]:
             return self._json(404, {"error": "Not found"})
         try:
@@ -195,6 +198,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self._license_scan()
         if route == "/api/vin-scan":
             return self._vin_scan()
+        if route == "/api/plate-scan":
+            return self._vin_scan(kind="plate")
         if route != "/api/quote-requests":
             return self._json(404, {"error": "Not found"})
         try:
@@ -258,7 +263,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         return self._json(200, result)
 
 
-    def _vin_scan(self):
+    def _vin_scan(self, kind="vin"):
         try:
             length = int(self.headers.get("Content-Length", "0"))
         except ValueError:
@@ -274,10 +279,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self._json(400, {"error": "Could not read the upload"})
         photo, mime = files.get("photo"), "image/jpeg"
         if photo:
-            kind = sniff_image(photo)
-            if not kind:
-                return self._json(422, {"error": "The VIN photo is not an image"})
-            mime = kind[1]
+            sniffed = sniff_image(photo)
+            if not sniffed:
+                return self._json(422, {"error": f"The {'plate' if kind == 'plate' else 'VIN'} photo is not an image"})
+            mime = sniffed[1]
+        if kind == "plate":
+            return self._json(200, plate.scan(photo=photo, mime=mime))
         return self._json(200, vin.scan(barcode_text=fields.get("barcode", "")[:500],
                                         photo=photo, mime=mime))
 
