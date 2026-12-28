@@ -78,6 +78,9 @@ nav.footer .back{flex:0 0 96px}
 .photo input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
 .photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .photo.has-img{border-style:solid;border-color:var(--green)}
+.photo .rm{position:absolute;right:6px;top:6px;z-index:2;border:0;border-radius:8px;background:rgba(0,0,0,.72);
+  color:#fff;font:600 13px/1 inherit;padding:8px 10px;min-height:32px;cursor:pointer}
+.photo .rm:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 .photo .tag{position:absolute;left:6px;bottom:6px;background:rgba(0,0,0,.65);color:#fff;font-size:12px;
   padding:2px 8px;border-radius:8px;z-index:1}
 .photo svg{width:30px;height:30px;stroke:var(--blue)}
@@ -415,6 +418,9 @@ if (!("license_valid" in S.screen)) S.screen.license_valid = null;
 if (!("sr22" in S.screen)) S.screen.sr22 = null;
 if (!("marital" in S.screen)) Object.assign(S.screen, {marital: "", family: null});
 const photos = {};   // "license_front_0" -> Blob
+// Bumped whenever a photo is added, replaced or removed, so a scan that was
+// still running for an older photo doesn't fill anything in afterwards.
+const photoGen = {};
 const save = () => sessionStorage.setItem("quoteIntake", JSON.stringify(S));
 
 const get = (path) => path.split(".").reduce((o, k) => o == null ? o : o[k], S);
@@ -654,24 +660,76 @@ $("#addVehicle").onclick = () => { S.vehicles.push(blankVehicle(S.screen.ownersh
 // ─── Photos ────────────────────────────────────────────────────────────────
 function setupPhoto(ph, kind, i){
   const key = `${ph.dataset.photo}_${i}`, input = $("input", ph);
-  if (photos[key]) showThumb(ph, photos[key]);
+  if (photos[key]) showThumb(ph, photos[key], kind, i);
   input.addEventListener("change", async () => {
     const file = input.files[0]; if (!file) return;
+    input.value = "";  // so picking the same file again still fires "change"
+    const gen = photoGen[key] = (photoGen[key] || 0) + 1;
     ph.setAttribute("aria-busy", "true");
     let barcode = "";
     if (ph.dataset.photo === "license_back") barcode = await detectBarcode(file, ["pdf417"]);
     if (ph.dataset.photo === "vin") barcode = await detectBarcode(file, ["code_39", "code_128", "data_matrix", "qr_code"]);
     const blob = await shrink(file);
-    photos[key] = blob; showThumb(ph, blob); ph.removeAttribute("aria-busy");
+    ph.removeAttribute("aria-busy");
+    if (photoGen[key] !== gen) return;  // removed or replaced meanwhile
+    photos[key] = blob; showThumb(ph, blob, kind, i);
     if (kind === "drivers") scanLicense(i, ph.dataset.photo, barcode);
     if (ph.dataset.photo === "vin") scanVin(i, barcode);
   });
 }
-function showThumb(ph, blob){
-  $("img", ph)?.remove(); $(".tag", ph)?.remove();
+function showThumb(ph, blob, kind, i){
+  clearThumb(ph);
   const img = new Image(); img.src = URL.createObjectURL(blob); img.alt = "";
-  const tag = document.createElement("span"); tag.className = "tag"; tag.textContent = "Retake";
-  ph.append(img, tag); ph.classList.add("has-img");
+  const tag = document.createElement("span"); tag.className = "tag"; tag.textContent = "Tap to retake";
+  const rm = document.createElement("button"); rm.type = "button"; rm.className = "rm"; rm.textContent = "Remove";
+  rm.setAttribute("aria-label", `Remove ${$("strong", ph).textContent.toLowerCase()}`);
+  rm.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); removePhoto(kind, i, ph.dataset.photo); });
+  ph.append(img, tag, rm); ph.classList.add("has-img");
+}
+function clearThumb(ph){
+  const img = $("img", ph); if (img) { URL.revokeObjectURL(img.src); img.remove(); }
+  $(".tag", ph)?.remove(); $(".rm", ph)?.remove(); ph.classList.remove("has-img");
+}
+// Min (2026-12-28): every photo can be removed and added again. Removing a
+// photo also clears the details read from it, unless the customer has since
+// typed or corrected them, so one person's details can't linger.
+function removePhoto(kind, i, slot){
+  const key = `${slot}_${i}`, card = $(`[data-${kind === "drivers" ? "driver" : "vehicle"}][data-index="${i}"]`);
+  const drop = k => { photoGen[k] = (photoGen[k] || 0) + 1; delete photos[k]; const ph = $(`[data-photo="${k.replace(/_\d$/, "")}"]`, card); if (ph) clearThumb(ph); };
+  drop(key);
+  if (kind === "drivers") {
+    const d = S.drivers[i];
+    // The front is only asked for when the back can't be read, so start
+    // over from the back.
+    if (slot === "license_back") { drop(`license_front_${i}`); d._needFront = false; }
+    if ((d._scanPhotos || []).includes(slot) || slot === "license_back") clearLicenseFill(card, i);
+    $("[data-scanmsg]", card).innerHTML = "";
+    showFront(card, i);
+  } else if (slot === "vin") {
+    const v = S.vehicles[i];
+    if (v._vin_filled && v.vin === v._vin_filled) {
+      v.vin = ""; const el = $(`[data-f="vin"]`, card); el.value = ""; el.closest(".field").classList.remove("prefilled");
+    }
+    v._vin_filled = ""; v._vin_source = "";
+    $("[data-vinmsg]", card).innerHTML = "";
+  }
+  save();
+}
+function clearLicenseFill(card, i){
+  const d = S.drivers[i], filled = d._filled || {};
+  Object.entries(filled).forEach(([k, val]) => {
+    if (d[k] !== val) return;  // the customer changed it, so keep theirs
+    d[k] = k === "license_state" ? "CA" : "";
+    const el = $(`[data-f="${k}"]`, card); if (el) { el.value = d[k]; el.closest(".field").classList.remove("prefilled"); }
+  });
+  d._filled = {}; d._scanPhotos = []; d._scanned = false; d._license_expires = ""; d._license_issued = "";
+  updateYearsNote(card, d);
+  if (i === 0 && S._licenseAddr) {
+    const la = S._licenseAddr, a = S.address;
+    if (a.street === la.street && a.city === la.city && a.zip === la.zip)
+      Object.assign(a, {street: "", unit: "", city: "", zip: "", garaging_same_as_license: null});
+    S._licenseAddr = null; bindStatic();
+  }
 }
 // Resize to at most 2000px on the long side, JPEG. Keeps uploads small on
 // cellular. If the browser can't decode the format (e.g. HEIC outside Safari),
@@ -706,11 +764,13 @@ async function scanVin(i, barcode){
   const fd = new FormData();
   if (barcode) fd.append("barcode", barcode);
   fd.append("photo", photos[`vin_${i}`], "vin.jpg");
+  const gen = photoGen[`vin_${i}`];
   let res;
   try { res = await (await fetch("/api/vin-scan", {method: "POST", body: fd})).json(); }
-  catch { msg.innerHTML = `<div class="notice warn">Couldn't reach the server. You can type the VIN below.</div>`; return; }
+  catch { if (photoGen[`vin_${i}`] === gen) msg.innerHTML = `<div class="notice warn">Couldn't reach the server. You can type the VIN below.</div>`; return; }
+  if (photoGen[`vin_${i}`] !== gen) return;  // photo removed or replaced meanwhile
   if (!res.vin) { msg.innerHTML = res.warnings.map(w => `<div class="notice warn">${esc(w)}</div>`).join(""); return; }
-  v.vin = res.vin; v._vin_source = res.source; save();
+  v.vin = res.vin; v._vin_source = res.source; v._vin_filled = res.vin; save();
   const el = $(`[data-f="vin"]`, card); el.value = res.vin; clearErr(el); el.closest(".field").classList.add("prefilled");
   msg.innerHTML = [`<div class="notice ok">VIN read from the ${res.source === "barcode" ? "barcode" : "photo"}. Please check it.</div>`]
     .concat(res.warnings.map(w => `<div class="notice warn">${esc(w)}</div>`)).join("");
@@ -734,9 +794,11 @@ async function scanLicense(i, side, barcode){
   if (barcode) fd.append("barcode", barcode);
   if (back) fd.append("back", back, "back.jpg");
   if (front) fd.append("front", front, "front.jpg");
+  const genKey = () => `${photoGen[`license_back_${i}`] || 0}/${photoGen[`license_front_${i}`] || 0}`, gen = genKey();
   let res;
   try { res = await (await fetch("/api/license-scan", {method: "POST", body: fd})).json(); }
-  catch { msg.innerHTML = `<div class="notice warn">Couldn't reach the server. You can type the details below.</div>`; return; }
+  catch { if (genKey() === gen) msg.innerHTML = `<div class="notice warn">Couldn't reach the server. You can type the details below.</div>`; return; }
+  if (genKey() !== gen) return;  // a photo was removed or replaced meanwhile
   if (!res.fields) {
     if (back && !front) { d._needFront = true; save(); showFront(card, i); }
     const tip = !back ? "We couldn't read it. Try a photo of the back (the barcode side)."
@@ -746,14 +808,16 @@ async function scanLicense(i, side, barcode){
   }
   if (res.source === "barcode" && side === "license_back") {
     // Barcode worked, so the front isn't needed: don't keep it.
-    d._needFront = false; delete photos[`license_front_${i}`];
-    const fph = $('[data-photo="license_front"]', card); $("img", fph)?.remove(); $(".tag", fph)?.remove(); fph.classList.remove("has-img");
+    d._needFront = false; photoGen[`license_front_${i}`] = (photoGen[`license_front_${i}`] || 0) + 1;
+    delete photos[`license_front_${i}`];
+    clearThumb($('[data-photo="license_front"]', card));
     showFront(card, i);
   }
   const f = res.fields;
+  d._filled = {}; d._scanPhotos = [back && "license_back", photos[`license_front_${i}`] && "license_front"].filter(Boolean);
   ["first_name","last_name","date_of_birth","gender","license_number","license_state"].forEach(k => {
     if (!f[k]) return;
-    d[k] = f[k];
+    d[k] = f[k]; d._filled[k] = f[k];
     const el = $(`[data-f="${k}"]`, card); el.value = f[k]; el.closest(".field").classList.add("prefilled"); clearErr(el);
   });
   updateYearsNote(card, d);
