@@ -343,6 +343,15 @@ def normalize(raw, today=None):
     # not decline the quote (Min, 2026-12-24); they are passed to the carrier.
     roc = raw.get("other_claims") if isinstance(raw.get("other_claims"), dict) else {}
     other_claims = {"any": roc.get("any") is True, "items": []}
+
+    # What the customer confirmed up front, word for word (Min, 2026-12-28).
+    rs = raw.get("screening") if isinstance(raw.get("screening"), dict) else {}
+    screening = {
+        "confirmed": rs.get("confirmed") is True,
+        "confirmed_at": _s(rs.get("confirmed_at"))[:40],
+        "answers": [{"question": _s(a.get("question"))[:300], "answer": _s(a.get("answer"))[:40]}
+                    for a in (rs.get("answers") or [])[:10] if isinstance(a, dict)],
+    }
     if other_claims["any"]:
         items = roc.get("items") if isinstance(roc.get("items"), list) else []
         if not items:
@@ -416,6 +425,7 @@ def normalize(raw, today=None):
         "drivers": drivers,
         "vehicles": vehicles,
         "other_claims": other_claims,
+        "screening": screening,
         "family_household": True,
         "prior_insurance": prior,
         "coverage": coverage,

@@ -65,6 +65,9 @@ class SchemaTests(unittest.TestCase):
         self.assertEqual(out["coverage"]["options"][1]["bodily_injury"], "100/300")
         self.assertEqual(out["coverage"]["um_rejection_required"], ["state_minimum"])
         self.assertFalse(any(o["rental"] or o["roadside"] for o in out["coverage"]["options"]))
+        sc = schema.normalize(valid(screening={"confirmed": True, "confirmed_at": "2026-12-28T17:30:00Z",
+                                               "answers": [{"question": "Q?", "answer": "No"}]}), today=TODAY)["screening"]
+        self.assertEqual((sc["confirmed"], sc["answers"][0]["answer"]), (True, "No"))
 
     def test_errors_are_keyed_by_field(self):
         bad = valid(drivers=[{"first_name": "", "date_of_birth": "2015-01-01"}], consent=False)

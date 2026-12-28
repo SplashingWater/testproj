@@ -43,6 +43,10 @@ input:focus,select:focus{outline:2px solid var(--blue);outline-offset:-1px;borde
 .field.invalid .err{display:block}
 .prefilled input,.prefilled select{background:#FFFBEA}
 .seg{display:flex;flex-wrap:wrap;gap:8px}
+.qa{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--border)}
+.qa .q{flex:1}
+.qa .fixed{flex:0 0 auto;display:flex;gap:6px;align-items:center;font-weight:600;white-space:nowrap;color:var(--text)}
+.qa .fixed .box{width:22px;height:22px;border-radius:5px;background:var(--blue);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:15px;line-height:1}
 .seg label{flex:1 1 auto;min-width:88px;text-align:center;padding:12px 10px;border:1px solid var(--border);border-radius:10px;
   background:#fff;font-size:15px;cursor:pointer;min-height:48px;display:flex;align-items:center;justify-content:center}
 .seg input{position:absolute;opacity:0;pointer-events:none}
@@ -129,18 +133,20 @@ nav.footer .back{flex:0 0 96px}
   </div>
   <div class="card" id="screenCard">
     <h3>A few quick questions</h3>
-    <div class="field"><span class="lbl">Are all the drivers family members who live with you?</span>
-      <div class="seg" data-radio="screen.family" data-opts="yes:Yes|no:No"></div><div class="err"></div></div>
-    <div class="field"><span class="lbl">Has anyone who will drive had a car accident, ticket or DUI in the last 3 years?</span>
-      <div class="hint" style="font-size:13px;margin:-2px 0 6px">Don't count hail or weather damage, theft, vandalism, fire or glass damage. We'll ask about those later.</div>
-      <div class="seg" data-radio="screen.incidents" data-opts="no:No, none|yes:Yes"></div><div class="err"></div></div>
-    <div class="field"><span class="lbl">Does every driver have a valid license that hasn't been expired, suspended or revoked in the last 3 years?</span>
-      <div class="seg" data-radio="screen.license_valid" data-opts="yes:Yes|no:No"></div><div class="err"></div></div>
-    <div class="field"><span class="lbl">Has a court or the DMV told any driver to file an SR-22 (proof of financial responsibility)?</span>
-      <div class="seg" data-radio="screen.sr22" data-opts="no:No|yes:Yes"></div><div class="err"></div></div>
-    <div class="field"><span class="lbl">Are your cars paid off, financed or leased?</span>
-      <div class="seg" data-radio="screen.ownership" data-opts="own:Paid off|finance:Financed|lease:Leased"></div>
-      <div class="hint" style="font-size:13px;margin-top:4px">If your cars differ, you can change each one later.</div><div class="err"></div></div>
+    <div class="qa"><span class="q">Are all the drivers family members who live with you?</span>
+      <span class="fixed"><span class="box" aria-hidden="true">✓</span> Yes</span></div>
+    <div class="qa"><span class="q">Has anyone who will drive had a car accident, ticket or DUI in the last 3 years?
+      <span class="hint" style="display:block;font-size:13px;margin-top:2px">Don't count hail or weather damage, theft, vandalism, fire or glass damage. We'll ask about those later.</span></span>
+      <span class="fixed"><span class="box" aria-hidden="true">✓</span> No, none</span></div>
+    <div class="qa"><span class="q">Is any driver without a valid license, or has any driver's license been expired, suspended or revoked in the last 3 years?</span>
+      <span class="fixed"><span class="box" aria-hidden="true">✓</span> No</span></div>
+    <div class="qa"><span class="q">Has a court or the DMV told any driver to file an SR-22 (proof of financial responsibility)?</span>
+      <span class="fixed"><span class="box" aria-hidden="true">✓</span> No</span></div>
+    <div class="qa"><span class="q">Do you or a family member you live with own, finance or lease all of the cars?
+      <span class="hint" style="display:block;font-size:13px;margin-top:2px">You'll say which for each car on the next step.</span></span>
+      <span class="fixed"><span class="box" aria-hidden="true">✓</span> Yes</span></div>
+    <div class="field" style="margin-top:14px"><span class="lbl">I confirm all above answers are true.</span>
+      <div class="seg" data-radio="screen.confirm" data-opts="yes:Confirm|no:Deny"></div><div class="err"></div></div>
   </div>
   <div id="drivers"></div>
   <button type="button" class="btn btn-add" id="addDriver">+ Add another driver</button>
@@ -418,6 +424,11 @@ S.screen ||= {incidents: null, ownership: ""};
 S.other_claims ||= {any: null, items: []};
 if (!("license_valid" in S.screen)) S.screen.license_valid = null;
 if (!("sr22" in S.screen)) S.screen.sr22 = null;
+// Drafts saved before the confirm step must confirm again.
+if (!("confirm" in S.screen)) {
+  Object.assign(S.screen, {confirm: null, incidents: null, license_valid: null, sr22: null, family: null, ownership: ""});
+  S.drivers.forEach(d => Object.assign(d, {clean_record: null, license_valid_3yr: null, sr22_required: null}));
+}
 if (!("marital" in S.screen)) Object.assign(S.screen, {marital: "", family: null});
 const photos = {};   // "license_front_0" -> Blob
 // Bumped whenever a photo is added, replaced or removed, so a scan that was
@@ -455,7 +466,7 @@ function bindStatic(){
   });
   togglePrior(); toggleGarage(); renderPkgInfo();
 }
-const BOOL_RADIOS = ["prior_insurance.currently_insured", "address.garaging_same_as_license", "screen.incidents", "screen.license_valid", "screen.sr22", "other_claims.any", "screen.family"];
+const BOOL_RADIOS = ["prior_insurance.currently_insured", "address.garaging_same_as_license", "screen.incidents", "screen.license_valid", "screen.sr22", "screen.confirm", "other_claims.any", "screen.family"];
 // Agency rule: garaging defaults to the main driver's license address and
 // the user confirms it. Without a license address they just type it.
 function toggleGarage(){
@@ -488,6 +499,7 @@ $("#form").addEventListener("input", e => {
     if (v && !S.other_claims.items.length) S.other_claims.items.push(blankClaim());
     save(); renderClaims(); return;
   }
+  if (el.name === "screen.confirm") { applyConfirm(v); return; }
   if (el.name === "screen.marital") { S.screen._maritalTouched = true; applyMarital(v); return; }
   if (el.name === "screen.family" && v === false) showErrors({"screen.family": NOT_FAMILY});
   if (el.name === "screen.sr22") {
@@ -645,6 +657,19 @@ function suggestRelationship(i){
   const card = $(`[data-driver][data-index="${i}"]`); if (!card) return;
   const el = $(`[data-f="relationship"]`, card); el.value = guess; clearErr(el);
   $("[data-relhint]", card).textContent = "Guessed from the birth dates. Please check it.";
+}
+// Min (2026-12-28): the screening answers are fixed; the customer confirms or
+// denies them all. Only Confirm sets them, for every driver.
+const SCREEN_WORDING = [...document.querySelectorAll("#screenCard .qa")].map(r =>
+  ({question: r.querySelector(".q").firstChild.textContent.trim(), answer: r.querySelector(".fixed").textContent.replace("✓", "").trim()}));
+const DENIED = "Sorry, we can't quote this online. Please call us at (800) 888-8424 and we'll help.";
+function applyConfirm(ok){
+  S.screen.confirm = ok;
+  Object.assign(S.screen, ok ? {incidents: false, license_valid: true, sr22: false, family: true, confirmed_at: new Date().toISOString()}
+                             : {incidents: null, license_valid: null, sr22: null, family: null, confirmed_at: ""});
+  S.drivers.forEach(d => Object.assign(d, {clean_record: ok ? true : null, license_valid_3yr: ok ? true : null, sr22_required: ok ? false : null}));
+  save();
+  if (!ok) showErrors({"screen.confirm": DENIED});
 }
 const NOT_SR22 = "Sorry, right now we can't quote drivers who need an SR-22 filing.";
 const NOT_VALID = "Sorry, we can only quote drivers whose license has been valid, with no expiration, suspension or revocation, for the last 3 years.";
@@ -965,19 +990,12 @@ $("#addClaim").onclick = () => { S.other_claims.items.push(blankClaim()); save()
 function validateStep(step){
   const e = {};
   if (step === "drivers") {
-    if (S.screen.incidents == null) e["screen.incidents"] = "Please answer";
-    else if (S.screen.incidents) e["screen.incidents"] = NOT_CLEAN;
-    if (!S.screen.ownership) e["screen.ownership"] = "Please answer";
+    if (S.screen.confirm == null) e["screen.confirm"] = "Please choose Confirm or Deny";
+    else if (!S.screen.confirm) e["screen.confirm"] = DENIED;
     req(e, "screen.marital", S.screen.marital, "Please answer");
-    if (S.screen.family == null) e["screen.family"] = "Please answer";
-    else if (!S.screen.family) e["screen.family"] = NOT_FAMILY;
     const spouses = S.drivers.filter((d, i) => i > 0 && d.relationship === "spouse").length;
     if (isMarried(S.screen.marital) && spouses === 0) e["screen.marital"] = "Please add your spouse or partner as a driver. " + NO_SPOUSE_LICENSE;
     if (spouses > 1) e["screen.marital"] = "Only one driver can be your spouse or partner";
-    if (S.screen.sr22 == null) e["screen.sr22"] = "Please answer";
-    else if (S.screen.sr22) e["screen.sr22"] = NOT_SR22;
-    if (S.screen.license_valid == null) e["screen.license_valid"] = "Please answer";
-    else if (!S.screen.license_valid) e["screen.license_valid"] = NOT_VALID;
   }
   if (step === "drivers") S.drivers.forEach((d, i) => {
     ["first_name","last_name","date_of_birth","license_number","license_state","gender","marital_status","age_first_licensed"].forEach(k => req(e, `drivers.${i}.${k}`, d[k]));
@@ -1083,6 +1101,7 @@ function payload(){
     vehicles: S.vehicles.map(v => ({...strip(v), vin_read_from: v._vin_source || ""})),
     prior_insurance: S.prior_insurance, coverage: S.coverage, consent: S.consent,
     family_household: S.screen.family === true,
+    screening: {confirmed: S.screen.confirm === true, confirmed_at: S.screen.confirmed_at || "", answers: SCREEN_WORDING},
     other_claims: {any: S.other_claims.any === true, items: S.other_claims.any ? S.other_claims.items : []},
     license_scan: S.drivers.map(d => ({source: d._scanned || null, expires: d._license_expires || "", issued: d._license_issued || ""}))};
 }
