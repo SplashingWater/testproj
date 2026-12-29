@@ -22,7 +22,11 @@ Tests: `python3 -m unittest tests.test_quote_intake`
    Confirm / Deny. Only Confirm sets the driver answers; Deny stops the quote
    with the agency phone number. The wording and confirmation time are saved
    as `screening` on the request.
-1. **Drivers**: photo of the front of each driver's license (Min,
+1. **Drivers**: driver details fold and start folded (Min, 2026-12-29). The
+   title reads "Primary Named Insured: First Last" (or "Driver 2: ..."), with
+   "Gender: ...;  DOB: MM/DD/YYYY;  License: CA A1234567" under it. Details
+   read from the license photo can't be edited (remove the photo to change
+   them); age first licensed stays editable. Photo of the front of each driver's license (Min,
    2026-12-28). Two places show at the top ("Your license" and "Second
    driver's license (if any)"); "Add more driver's license" adds another
    place each time (up to 6). Only a photo creates a driver; empty places can

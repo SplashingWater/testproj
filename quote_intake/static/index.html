@@ -69,6 +69,9 @@ input:focus,select:focus{outline:2px solid var(--blue);outline-offset:-1px;borde
 [data-driver].collapsed h3{margin-bottom:0}
 [data-vehicle].collapsed .finmore{margin:10px 0 0}
 .finrow:empty{display:none}
+.dsub{font-size:15px;color:#374151;margin:-6px 0 12px 23px}
+.dsub:empty{display:none}
+[data-driver].collapsed .dsub{margin-bottom:0;margin-top:6px}
 label.photo.drop{outline:3px dashed var(--blue);outline-offset:2px}
 .vcompact{margin:4px 0 14px;padding:10px 12px;border-radius:10px;background:#f3f5f8;font-size:15px;line-height:1.5}
 .vcompact [data-vline1]{font-weight:600}
@@ -343,6 +346,7 @@ nav.footer .back{flex:0 0 96px}
 <template id="driverTpl">
   <div class="card" data-driver>
     <h3><button type="button" class="vtoggle" data-vtoggle aria-expanded="false"><span class="chev" aria-hidden="true">▾</span> <span data-title>Driver</span></button><button type="button" class="btn-remove" data-remove>Remove</button></h3>
+    <div class="dsub" data-dsub></div>
     <div data-vbody>
     <div data-scanmsg></div>
     <div data-details>
@@ -677,6 +681,21 @@ function updateCompact(card, v){
 function driverTitle(card, d){
   const i = +card.dataset.index, name = [d.first_name, d.last_name].filter(Boolean).join(" ");
   $("[data-title]", card).textContent = (i === 0 ? "Primary Named Insured" : `Driver ${i + 1}`) + (name ? `: ${name}` : "");
+  // Min (2026-12-29): one line under the name, e.g.
+  // "Gender: Female;  DOB: 01/15/1980;  License: CA A1234567". Details read
+  // from the license photo can't be edited (remove the photo to change them);
+  // anything not read stays a box to type in.
+  const f = d._filled || {}, hasPhoto = !!photos[`license_front_${i}`];
+  ["first_name", "last_name", "gender", "date_of_birth", "license_number", "license_state"].forEach(k => {
+    const el = $(`[data-f="${k}"]`, card);
+    if (el) el.closest(".field").classList.toggle("locked", hasPhoto && !!d[k] && f[k] === d[k]);
+  });
+  const dob = /^\d{4}-\d{2}-\d{2}$/.test(d.date_of_birth || "") ? `${d.date_of_birth.slice(5, 7)}/${d.date_of_birth.slice(8)}/${d.date_of_birth.slice(0, 4)}` : "";
+  const parts = [];
+  if (d.gender) parts.push(`Gender: ${d.gender === "male" ? "Male" : d.gender === "female" ? "Female" : esc(d.gender)}`);
+  if (dob) parts.push(`DOB: ${dob}`);
+  if (d.license_number) parts.push(`License: ${esc(d.license_state || "")} ${esc(d.license_number)}`);
+  $("[data-dsub]", card).innerHTML = parts.join(";&nbsp; ");
 }
 function carSummary(card, v){
   const t = [v.year, v.make, v.model].filter(Boolean).join(" ");
@@ -1185,8 +1204,10 @@ async function scanLicense(i){
     bindStatic();
   }
   save();
-  const notes = [`<div class="notice ok">Filled in from the ${res.source === "barcode" ? "barcode" : "photo"}. Check the highlighted fields.</div>`]
-    .concat(res.warnings.map(w => `<div class="notice warn">${esc(w)}</div>`));
+  // Read details are shown read-only above, so no "check the fields" note;
+  // real problems (such as an expired license) still show.
+  const notes = [`<div class="notice ok">Read from the license photo. To change something, remove the photo and add it again, or type the details.</div>`]
+    .concat(res.warnings.filter(w => !/double-check/i.test(w)).map(w => `<div class="notice warn">${esc(w)}</div>`));
   msg.innerHTML = notes.join("");
 }
 function esc(s){ return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
