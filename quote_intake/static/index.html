@@ -62,8 +62,11 @@ input:focus,select:focus{outline:2px solid var(--blue);outline-offset:-1px;borde
 .vtoggle .chev{display:inline-block;font-size:2em;line-height:1;align-self:flex-start;margin-top:-4px;transition:transform .15s;color:var(--blue)}
 .vsum{font-weight:400;font-size:14px;color:#6b7280}
 [data-vehicle].collapsed .chev{transform:rotate(-90deg)}
+[data-driver].collapsed .chev{transform:rotate(-90deg)}
 [data-vehicle].collapsed [data-vbody]{display:none}
+[data-driver].collapsed [data-vbody]{display:none}
 [data-vehicle].collapsed h3{margin-bottom:0}
+[data-driver].collapsed h3{margin-bottom:0}
 [data-vehicle].collapsed .finmore{margin:10px 0 0}
 .finrow:empty{display:none}
 label.photo.drop{outline:3px dashed var(--blue);outline-offset:2px}
@@ -339,7 +342,8 @@ nav.footer .back{flex:0 0 96px}
 
 <template id="driverTpl">
   <div class="card" data-driver>
-    <h3><span data-title>Driver</span><button type="button" class="btn-remove" data-remove>Remove</button></h3>
+    <h3><button type="button" class="vtoggle" data-vtoggle aria-expanded="false"><span class="chev" aria-hidden="true">▾</span> <span data-title>Driver</span></button><button type="button" class="btn-remove" data-remove>Remove</button></h3>
+    <div data-vbody>
     <div data-scanmsg></div>
     <div data-details>
       <div class="row" style="margin-top:14px">
@@ -365,6 +369,7 @@ nav.footer .back{flex:0 0 96px}
     <div class="field"><label class="lbl">Age when first licensed</label>
       <input type="number" data-f="age_first_licensed" inputmode="numeric" min="16" max="55"><div class="err"></div>
       <div class="hint" style="font-size:13px;margin-top:4px" data-yearsnote>We assume 16. Change it if you got your license later.</div></div>
+    </div>
   </div>
 </template>
 
@@ -471,6 +476,7 @@ const save = () => {
   sessionStorage.setItem("quoteIntake", JSON.stringify(S));
   // Keep a folded car's year/make/model summary current (photos can fill it).
   document.querySelectorAll("[data-vehicle]").forEach(c => { const v = S.vehicles[c.dataset.index]; if (v) { carSummary(c, v); updateCompact(c, v); } });
+  document.querySelectorAll("[data-driver]").forEach(c => { const d = S.drivers[c.dataset.index]; if (d) driverTitle(c, d); });
 };
 
 const get = (path) => path.split(".").reduce((o, k) => o == null ? o : o[k], S);
@@ -584,6 +590,13 @@ function renderList(kind){
       ? (i === 0 ? "You (main driver)" : `Driver ${i + 1}`) : `Car ${i + 1}`;
     const rmBtn = $("[data-remove]", card);
     if (rmBtn) { rmBtn.classList.toggle("hidden", list.length === 1); rmBtn.onclick = () => { removeItem(kind, i); }; }
+    if (kind === "drivers") {
+      // Min (2026-12-29): driver details fold, and start folded.
+      const setFold = c => { item._collapsed = c; card.classList.toggle("collapsed", c); $("[data-vtoggle]", card).setAttribute("aria-expanded", String(!c)); };
+      $("[data-vtoggle]", card).onclick = () => { setFold(!item._collapsed); save(); };
+      setFold(item._collapsed ?? true);
+      driverTitle(card, item);
+    }
     if (kind === "vehicles") {
       // Min (2026-12-28): each car's details can be folded away.
       const setFold = c => { item._collapsed = c; card.classList.toggle("collapsed", c); $("[data-vtoggle]", card).setAttribute("aria-expanded", String(!c)); carSummary(card, item); };
@@ -658,6 +671,12 @@ function updateCompact(card, v){
   card.classList.toggle("hidden", carEmpty(+card.dataset.index) && !v._typed);
   // Nothing to check when year, make and model are shown read-only.
   $("[data-decodemsg]", card).classList.toggle("hidden", L.year && L.make && L.model);
+}
+// Min (2026-12-29): "Primary Named Insured: First Last" instead of
+// "You (main driver)"; other drivers show "Driver 2: First Last".
+function driverTitle(card, d){
+  const i = +card.dataset.index, name = [d.first_name, d.last_name].filter(Boolean).join(" ");
+  $("[data-title]", card).textContent = (i === 0 ? "Primary Named Insured" : `Driver ${i + 1}`) + (name ? `: ${name}` : "");
 }
 function carSummary(card, v){
   const t = [v.year, v.make, v.model].filter(Boolean).join(" ");
@@ -871,7 +890,7 @@ $("#addLicense").onclick = () => {
 };
 $("#addTyped").onclick = () => {
   if (S.drivers.length >= MAX) { $("#licLimit").textContent = `You can add up to ${MAX} drivers here. For more, please call us at (800) 888-8424.`; return; }
-  S.drivers.push(newDriver()); save(); renderList("drivers"); autoMarital(); $$("[data-driver]").at(-1).scrollIntoView({behavior:"smooth"});
+  S.drivers.push({...newDriver(), _collapsed: false});  // typed, so open save(); renderList("drivers"); autoMarital(); $$("[data-driver]").at(-1).scrollIntoView({behavior:"smooth"});
 };
 $("#addCarTyped").onclick = () => {
   let i = S.vehicles.findIndex((v, j) => carEmpty(j) && !v._typed);
@@ -1183,7 +1202,7 @@ function showErrors(errs){
     const f = el.closest(".field"); f.classList.add("invalid"); $(".err", f).textContent = msg;
     const hid = el.closest("[data-vehicle].hidden");
     if (hid) { S.vehicles[hid.dataset.index]._typed = true; hid.classList.remove("hidden"); save(); }
-    const folded = el.closest("[data-vbody]") && el.closest("[data-vehicle].collapsed");
+    const folded = el.closest("[data-vbody]") && el.closest("[data-vehicle].collapsed, [data-driver].collapsed");
     if (folded) $("[data-vtoggle]", folded).click();
     if (!first) first = {el, path};
   }
