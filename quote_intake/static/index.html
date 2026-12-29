@@ -69,7 +69,9 @@ nav.footer .btn{flex:1}
 nav.footer .back{flex:0 0 96px}
 .photo-row{display:flex;gap:10px}
 .lic-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.vinguide{margin-top:12px;border:1px solid #dfe3ea;border-radius:12px;padding:10px 12px;background:#fafbfd}
+.vphotos{margin-top:14px}
+.vphotos .lbl{margin-bottom:6px}
+.vinguide{margin-top:0;border:1px solid #dfe3ea;border-radius:12px;padding:10px 12px;background:#fafbfd}
 .vinguide summary{font-weight:600;cursor:pointer;color:#0a66ff}
 .vinguide p{margin:8px 0;font-size:14px}
 .vg-row{display:flex;flex-direction:column;gap:14px}
@@ -172,6 +174,32 @@ nav.footer .back{flex:0 0 96px}
 <section class="step" data-step="vehicles" data-title="Vehicles">
   <h2>Which cars?</h2>
   <p class="lead">Take a photo of each car's VIN, then its license plate. We'll fill in the VIN for you to check.</p>
+  <!-- Min (2026-12-28): VIN guide first, then each car's two photo places,
+       then "Add another car" right below the newest car's photos. -->
+  <div class="card" id="vehPhotoCard">
+    <details class="vinguide" open>
+      <summary>Where do I find the VIN?</summary>
+      <p>The VIN is 17 letters and numbers. Look in one of these two places:</p>
+      <div class="vg-row">
+        <figure>
+          <img src="/img/vin-door.svg" alt="Driver's door open. The VIN sticker is on the post where the door latches, behind the driver's seat." loading="lazy">
+          <figcaption><strong>1. Driver's door frame (best)</strong> Open the driver's door and look at the post where the door latches, toward the back of the opening. The sticker there often has a barcode we can read.</figcaption>
+        </figure>
+        <figure>
+          <img src="/img/vin-windshield.svg" alt="Car seen from the front. The VIN plate is at the bottom corner of the windshield on your right, the driver's side." loading="lazy">
+          <figcaption><strong>2. Windshield, driver's side</strong> Stand in front of the car and look through the bottom corner of the windshield on the driver's side. That's on your right.</figcaption>
+        </figure>
+      </div>
+      <ul class="vg-tips">
+        <li>Wipe off any dirt first.</li>
+        <li>Avoid glare: tilt the phone a little, and don't use the flash through the windshield.</li>
+        <li>Get all 17 characters in the photo.</li>
+        <li>Can't find it? The VIN is also on your registration card and your insurance card. You can type it in below.</li>
+      </ul>
+    </details>
+    <div id="vehPhotos"></div>
+    <div class="addcar-row"><button type="button" class="btn btn-addcar" id="addVehicle">+ Add another car</button></div>
+  </div>
   <div id="vehicles"></div>
 </section>
 
@@ -316,9 +344,9 @@ nav.footer .back{flex:0 0 96px}
   </div>
 </template>
 
-<template id="vehicleTpl">
-  <div class="card" data-vehicle>
-    <h3><span data-title>Car</span><button type="button" class="btn-remove" data-remove>Remove</button></h3>
+<template id="vphotoTpl">
+  <div class="vphotos" data-vphotos>
+    <div class="lbl" data-vtitle>Car</div>
     <div class="photo-row">
       <label class="photo" data-photo="vin"><input type="file" accept="image/*" capture="environment">
         <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M6 9h12M6 13h8M6 9v0M7 16h1M9 16h1M11 16h2M14 16h1M16 16h2"/></svg>
@@ -327,29 +355,13 @@ nav.footer .back{flex:0 0 96px}
         <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><rect x="2" y="7" width="20" height="10" rx="2"/><path d="M6 12h3M11 12h3M16 12h2"/></svg>
         <strong>License plate photo</strong><span>back of the car</span></label>
     </div>
-    <div class="addcar-row"><button type="button" class="btn btn-addcar" data-addcar>+ Add another car</button></div>
     <div data-vinmsg></div>
     <div data-platemsg></div>
-    <details class="vinguide" open>
-      <summary>Where do I find the VIN?</summary>
-      <p>The VIN is 17 letters and numbers. Look in one of these two places:</p>
-      <div class="vg-row">
-        <figure>
-          <img src="/img/vin-door.svg" alt="Driver's door open. The VIN sticker is on the post where the door latches, behind the driver's seat." loading="lazy">
-          <figcaption><strong>1. Driver's door frame (best)</strong> Open the driver's door and look at the post where the door latches, toward the back of the opening. The sticker there often has a barcode we can read.</figcaption>
-        </figure>
-        <figure>
-          <img src="/img/vin-windshield.svg" alt="Car seen from the front. The VIN plate is at the bottom corner of the windshield on your right, the driver's side." loading="lazy">
-          <figcaption><strong>2. Windshield, driver's side</strong> Stand in front of the car and look through the bottom corner of the windshield on the driver's side. That's on your right.</figcaption>
-        </figure>
-      </div>
-      <ul class="vg-tips">
-        <li>Wipe off any dirt first.</li>
-        <li>Avoid glare: tilt the phone a little, and don't use the flash through the windshield.</li>
-        <li>Get all 17 characters in the photo.</li>
-        <li>Can't find it? The VIN is also on your registration card and your insurance card. You can type it in below.</li>
-      </ul>
-    </details>
+  </div>
+</template>
+<template id="vehicleTpl">
+  <div class="card" data-vehicle>
+    <h3><span data-title>Car</span><button type="button" class="btn-remove" data-remove>Remove</button></h3>
     <div class="row" style="margin-top:14px">
       <div class="field" style="flex:1.4"><label class="lbl">Plate number</label><input type="text" data-f="plate_number" autocapitalize="characters" autocomplete="off" maxlength="10"><div class="err"></div></div>
       <div class="field"><label class="lbl">State</label><select data-f="plate_state" data-states data-optional></select><div class="err"></div></div>
@@ -542,8 +554,6 @@ function renderList(kind){
     $("[data-remove]", card).onclick = () => { removeItem(kind, i); };
     // Min (2026-12-28): "Add another car" sits right after the newest car's photos
     // and adds the next car with its own VIN and plate photo places.
-    const addCar = $("[data-addcar]", card);
-    if (addCar) { addCar.parentElement.classList.toggle("hidden", i !== list.length - 1 || list.length >= MAX); addCar.onclick = addVehicle; }
     if (kind === "drivers" && i === 0) { $("[data-relfield]", card).remove(); $("[data-maritalfield]", card).remove(); }
     $$("select[data-states]", card).forEach(fillStates);
     $$("[data-f]", card).forEach(el => {
@@ -574,12 +584,23 @@ function renderList(kind){
         }
       });
     });
-    $$("[data-photo]", card).forEach(ph => setupPhoto(ph, kind, i));
     if (kind === "drivers") updateYearsNote(card, item);
     box.append(card);
   });
   if (kind === "drivers") renderLicSlots();
+  if (kind === "vehicles") renderVehPhotos();
 }
+function renderVehPhotos(){
+  const box = $("#vehPhotos"); box.innerHTML = "";
+  S.vehicles.forEach((_, i) => {
+    const g = $("#vphotoTpl").content.firstElementChild.cloneNode(true);
+    g.dataset.index = i; $("[data-vtitle]", g).textContent = `Car ${i + 1}`;
+    box.append(g);
+    $$("[data-photo]", g).forEach(ph => setupPhoto(ph, "vehicles", i));
+  });
+  $("#addVehicle").parentElement.classList.toggle("hidden", S.vehicles.length >= MAX);
+}
+const vph = i => $(`[data-vphotos][data-index="${i}"]`);
 // Agency rule: assume first licensed at 16 (can be raised to 55); years
 // licensed = current age minus that.
 function ageOn(dob){
@@ -712,7 +733,8 @@ $("#addTyped").onclick = () => {
   if (S.drivers.length >= MAX) { $("#licLimit").textContent = `You can add up to ${MAX} drivers here. For more, please call us at (800) 888-8424.`; return; }
   S.drivers.push(newDriver()); save(); renderList("drivers"); autoMarital(); $$("[data-driver]").at(-1).scrollIntoView({behavior:"smooth"});
 };
-function addVehicle(){ S.vehicles.push(blankVehicle()); save(); renderList("vehicles"); $(".photo-row", $$("[data-vehicle]").at(-1)).scrollIntoView({behavior:"smooth", block:"center"}); }
+function addVehicle(){ S.vehicles.push(blankVehicle()); save(); renderList("vehicles"); vph(S.vehicles.length - 1).scrollIntoView({behavior:"smooth", block:"center"}); }
+$("#addVehicle").onclick = addVehicle;
 
 // ─── Photos ────────────────────────────────────────────────────────────────
 function setupPhoto(ph, kind, i){
@@ -761,7 +783,7 @@ function clearThumb(ph){
 function removePhoto(kind, i, slot){
   const key = `${slot}_${i}`, card = $(`[data-${kind === "drivers" ? "driver" : "vehicle"}][data-index="${i}"]`);
   photoGen[key] = (photoGen[key] || 0) + 1; delete photos[key];
-  const ph = kind === "drivers" ? $(`[data-lic="${i}"]`) : $(`[data-photo="${slot}"]`, card);
+  const ph = kind === "drivers" ? $(`[data-lic="${i}"]`) : $(`[data-photo="${slot}"]`, vph(i));
   if (ph) clearThumb(ph);
   if (kind === "drivers") {
     const d = S.drivers[i];
@@ -778,7 +800,7 @@ function removePhoto(kind, i, slot){
       clearDecoded(card, i);
     }
     v._vin_filled = ""; v._vin_source = "";
-    $("[data-vinmsg]", card).innerHTML = "";
+    $("[data-vinmsg]", vph(i)).innerHTML = "";
   } else if (slot === "plate") {
     const v = S.vehicles[i], filled = v._plate_filled || {};
     Object.entries(filled).forEach(([k, val]) => {
@@ -787,7 +809,7 @@ function removePhoto(kind, i, slot){
       const el = $(`[data-f="${k}"]`, card); if (el) { el.value = v[k]; el.closest(".field").classList.remove("prefilled"); }
     });
     v._plate_filled = {};
-    $("[data-platemsg]", card).innerHTML = "";
+    $("[data-platemsg]", vph(i)).innerHTML = "";
   }
   save();
 }
@@ -835,7 +857,7 @@ async function detectBarcode(file, wanted){
 }
 
 async function scanVin(i, barcode){
-  const card = $(`[data-vehicle][data-index="${i}"]`), msg = $("[data-vinmsg]", card), v = S.vehicles[i];
+  const card = $(`[data-vehicle][data-index="${i}"]`), msg = $("[data-vinmsg]", vph(i)), v = S.vehicles[i];
   msg.innerHTML = `<div class="notice busy">Reading the VIN…</div>`;
   const fd = new FormData();
   if (barcode) fd.append("barcode", barcode);
@@ -898,7 +920,7 @@ function clearDecoded(card, i){
 // Plates have no barcode: the server reads them with the AI photo read when
 // an API key is set up. Otherwise the customer types the plate.
 async function scanPlate(i){
-  const card = $(`[data-vehicle][data-index="${i}"]`), msg = $("[data-platemsg]", card), v = S.vehicles[i];
+  const card = $(`[data-vehicle][data-index="${i}"]`), msg = $("[data-platemsg]", vph(i)), v = S.vehicles[i];
   const key = `plate_${i}`, gen = photoGen[key];
   msg.innerHTML = `<div class="notice busy">Reading the plate…</div>`;
   const fd = new FormData(); fd.append("photo", photos[key], "plate.jpg");
