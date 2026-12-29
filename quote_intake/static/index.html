@@ -220,6 +220,7 @@ nav.footer .back{flex:0 0 96px}
     </details>
     <div id="vehPhotos"></div>
     <div class="addcar-row"><button type="button" class="btn btn-addcar" id="addVehicle">+ Add another car</button></div>
+    <button type="button" class="btn-link" id="addCarTyped" style="border:0;background:none;font:inherit;font-size:14px;cursor:pointer;padding:0;margin-top:4px">No photo? Type a car's details</button>
   </div>
   <div id="vehicles"></div>
 </section>
@@ -650,6 +651,9 @@ function updateCompact(card, v){
   $("[data-title]", card).innerHTML = (name ? `${n}. ${name}` : `Car ${n}`)
     + (v.vin ? ` <span class="vin">${esc(v.vin)}</span>` : "") + (v.plate_number ? ` <span class="tplate">${plate}</span>` : "");
   $("[data-vcompact]", card).classList.add("hidden");
+  // Min (2026-12-29): before any car photo, the step shows only the VIN guide
+  // and the photo places; a car's details appear once it has something.
+  card.classList.toggle("hidden", carEmpty(+card.dataset.index) && !v._typed);
   // Nothing to check when year, make and model are shown read-only.
   $("[data-decodemsg]", card).classList.toggle("hidden", L.year && L.make && L.model);
 }
@@ -813,10 +817,12 @@ function applyConfirm(ok){
 const NOT_SR22 = "Sorry, right now we can't quote drivers who need an SR-22 filing.";
 const NOT_VALID = "Sorry, we can only quote drivers whose license has been valid, with no expiration, suspension or revocation, for the last 3 years.";
 const NOT_CLEAN = "Sorry, we can only quote drivers with no accidents, tickets or DUIs in the last 3 years right now.";
-function carIsBlank(i){
+// A car with no photo and nothing read or typed yet.
+function carEmpty(i){
   const v = S.vehicles[i];
-  return i > 0 && !photos[`vin_${i}`] && !photos[`plate_${i}`] && !v.vin && !v.year && !v.make && !v.model && !v.plate_number && v.ownership === "own";
+  return !!v && !photos[`vin_${i}`] && !photos[`plate_${i}`] && !v.vin && !v.year && !v.make && !v.model && !v.plate_number && v.ownership === "own";
 }
+const carIsBlank = i => i > 0 && carEmpty(i);
 function dropBlankCars(){
   for (let i = S.vehicles.length - 1; i > 0; i--) if (carIsBlank(i)) removeItem("vehicles", i);
 }
@@ -865,6 +871,12 @@ $("#addTyped").onclick = () => {
   if (S.drivers.length >= MAX) { $("#licLimit").textContent = `You can add up to ${MAX} drivers here. For more, please call us at (800) 888-8424.`; return; }
   S.drivers.push(newDriver()); save(); renderList("drivers"); autoMarital(); $$("[data-driver]").at(-1).scrollIntoView({behavior:"smooth"});
 };
+$("#addCarTyped").onclick = () => {
+  let i = S.vehicles.findIndex((v, j) => carEmpty(j) && !v._typed);
+  if (i < 0) { if (S.vehicles.length >= MAX) return; S.vehicles.push(blankVehicle()); i = S.vehicles.length - 1; }
+  S.vehicles[i]._typed = true; save(); renderList("vehicles");
+  $(`[data-vehicle][data-index="${i}"]`).scrollIntoView({behavior: "smooth", block: "start"});
+};
 function addVehicle(){ S.vehicles.push(blankVehicle()); save(); renderList("vehicles"); vph(S.vehicles.length - 1).scrollIntoView({behavior:"smooth", block:"center"}); }
 $("#addVehicle").onclick = addVehicle;
 
@@ -890,7 +902,7 @@ function setupPhoto(ph, kind, i){
     ph.removeAttribute("aria-busy");
     if (photoGen[key] !== gen) return;  // removed or replaced meanwhile
     if (kind === "drivers") ph = $(`[data-lic="${i}"]`) || ph;
-    photos[key] = blob; showThumb(ph, blob, kind, i);
+    photos[key] = blob; showThumb(ph, blob, kind, i); if (kind === "vehicles") save();  // shows the car's details
     if (kind === "drivers") scanLicense(i);
     if (ph.dataset.photo === "vin") scanVin(i, barcode);
     if (ph.dataset.photo === "plate") scanPlate(i);
@@ -944,7 +956,7 @@ function removePhoto(kind, i, slot){
     $("[data-platemsg]", vph(i)).innerHTML = "";
   }
   save();
-  if (kind === "vehicles" && carIsBlank(i)) removeItem("vehicles", i);
+  if (kind === "vehicles" && i > 1 && carIsBlank(i)) removeItem("vehicles", i);
 }
 function clearLicenseFill(card, i){
   const d = S.drivers[i], filled = d._filled || {};
@@ -1120,6 +1132,8 @@ function showErrors(errs){
   for (const [path, msg] of Object.entries(errs)) {
     const el = fieldFor(path); if (!el) continue;
     const f = el.closest(".field"); f.classList.add("invalid"); $(".err", f).textContent = msg;
+    const hid = el.closest("[data-vehicle].hidden");
+    if (hid) { S.vehicles[hid.dataset.index]._typed = true; hid.classList.remove("hidden"); save(); }
     const folded = el.closest("[data-vbody]") && el.closest("[data-vehicle].collapsed");
     if (folded) $("[data-vtoggle]", folded).click();
     if (!first) first = {el, path};
@@ -1220,6 +1234,10 @@ function renderReview(){
 function go(n){
   S.step = Math.max(0, Math.min(n, STEPS.length - 1)); save();
   if (STEPS[S.step] === "coverage") renderPkgInfo();
+  if (STEPS[S.step] === "vehicles" && S.vehicles.length < 2) {
+    while (S.vehicles.length < 2) S.vehicles.push(blankVehicle());
+    save(); renderList("vehicles");
+  }
   $$("section.step").forEach((s, i) => s.classList.toggle("active", i === S.step));
   const visible = STEPS.length - 1;  // "done" isn't counted
   $("#progress").innerHTML = Array.from({length: visible}, (_, i) => `<span class="${i <= S.step ? "on" : ""}"></span>`).join("");
