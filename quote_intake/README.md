@@ -59,8 +59,8 @@ Tests: `python3 -m unittest tests.test_quote_intake`
    sent); a mismatch with what the customer typed is flagged, not overwritten.
    A "Where do I find the VIN?" guide shows the door-frame sticker and the
    windshield corner, with photo tips.
-   Then: any hail/weather, theft/vandalism/fire or glass claims in 3 years
-   (type, when, paid over $1,000). These never decline the quote.
+   Weather, theft and glass claims are not asked (Min, 2026-12-28); the
+   request is sent with none.
 3. **Address & contact**: garaging address defaults to the main driver's
    license address and the user confirms it (or enters another CA address);
    email, phone.
