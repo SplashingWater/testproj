@@ -890,7 +890,7 @@ $("#addLicense").onclick = () => {
 };
 $("#addTyped").onclick = () => {
   if (S.drivers.length >= MAX) { $("#licLimit").textContent = `You can add up to ${MAX} drivers here. For more, please call us at (800) 888-8424.`; return; }
-  S.drivers.push({...newDriver(), _collapsed: false});  // typed, so open save(); renderList("drivers"); autoMarital(); $$("[data-driver]").at(-1).scrollIntoView({behavior:"smooth"});
+  S.drivers.push({...newDriver(), _collapsed: false}); /* typed, so open */ save(); renderList("drivers"); autoMarital(); $$("[data-driver]").at(-1).scrollIntoView({behavior:"smooth"});
 };
 $("#addCarTyped").onclick = () => {
   let i = S.vehicles.findIndex((v, j) => carEmpty(j) && !v._typed);
