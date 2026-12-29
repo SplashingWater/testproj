@@ -64,10 +64,12 @@ input:focus,select:focus{outline:2px solid var(--blue);outline-offset:-1px;borde
 [data-vehicle].collapsed .chev{transform:rotate(-90deg)}
 [data-vehicle].collapsed [data-vbody]{display:none}
 [data-vehicle].collapsed h3{margin-bottom:0}
-.finrow{margin:2px 0 14px}
-.finrow .chk{display:flex;gap:10px;align-items:center;font-weight:600;cursor:pointer}
-.finrow .chk input{width:22px;height:22px}
-.finrow .finmore{margin:10px 0 0 32px}
+.finrow:empty{display:none}
+.finrow .finmore{margin:0 0 14px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:#fafbfd}
+.hright{display:flex;align-items:center;gap:4px;margin-left:auto}
+.hfin{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
+.hfin input{width:20px;height:20px}
+[data-vehicle] h3{flex-wrap:wrap;gap:6px}
 .btn-remove{background:none;border:0;color:var(--red);font:inherit;font-size:14px;cursor:pointer;padding:6px}
 .addcar-row{display:flex;justify-content:flex-end;margin:8px 0 4px}
 .addcar-row.hidden{display:none}
@@ -371,8 +373,9 @@ nav.footer .back{flex:0 0 96px}
 </template>
 <template id="vehicleTpl">
   <div class="card" data-vehicle>
-    <h3><button type="button" class="vtoggle" data-vtoggle aria-expanded="true"><span class="chev" aria-hidden="true">▾</span> <span data-title>Car</span> <span class="vsum" data-vsum></span></button><button type="button" class="btn-remove" data-remove>Remove</button></h3>
+    <h3><button type="button" class="vtoggle" data-vtoggle aria-expanded="true"><span class="chev" aria-hidden="true">▾</span> <span data-title>Car</span> <span class="vsum" data-vsum></span></button><span class="hright"><label class="hfin"><input type="checkbox" data-finchk> Financed or leased</label><button type="button" class="btn-remove" data-remove>Remove</button></span></h3>
     <div data-vbody>
+    <div class="finrow" data-fin></div>
     <div class="row" style="margin-top:14px">
       <div class="field" style="flex:1.4"><label class="lbl">Plate number</label><input type="text" data-f="plate_number" autocapitalize="characters" autocomplete="off" maxlength="10"><div class="err"></div></div>
       <div class="field"><label class="lbl">State</label><select data-f="plate_state" data-states data-optional></select><div class="err"></div></div>
@@ -385,7 +388,6 @@ nav.footer .back{flex:0 0 96px}
       <div class="field"><label class="lbl">Make</label><input type="text" data-f="make" list="makes" autocomplete="off"><div class="err"></div></div>
     </div>
     <div class="field"><label class="lbl">Model</label><input type="text" data-f="model" autocomplete="off"><div class="err"></div></div>
-    <div class="finrow" data-fin></div>
     <div class="field"><label class="lbl">How long have you had this car?</label>
       <select data-f="tenure"><option value="">Choose…</option><option value="lt_1_month">Less than 1 month</option>
         <option value="1_5_months">1-5 months</option><option value="6_12_months">6-12 months</option>
@@ -656,7 +658,7 @@ function renderFin(){
     const row = $(`[data-vehicle][data-index="${i}"] [data-fin]`); if (!row) return;
     const on = v.ownership === "finance" || v.ownership === "lease";
     const known = LIENHOLDERS.includes(v.lienholder);
-    row.innerHTML = `<label class="chk"><input type="checkbox" ${on ? "checked" : ""}> Financed or leased</label>
+    row.innerHTML = `
       <div class="finmore${on ? "" : " hidden"}">
         <div class="field"><span class="lbl">Loan or lease?</span>
           <div class="seg"><label><input type="radio" name="fin_own_${i}" data-own="finance"${v.ownership === "finance" ? " checked" : ""}><span>Loan</span></label><label><input type="radio" name="fin_own_${i}" data-own="lease"${v.ownership === "lease" ? " checked" : ""}><span>Lease</span></label></div></div>
@@ -664,8 +666,11 @@ function renderFin(){
           <select id="vehicles_${i}_lienholder"><option value="">Choose…</option>${LIENHOLDERS.map(n => `<option${n === v.lienholder ? " selected" : ""}>${esc(n)}</option>`).join("")}<option value="__other"${v.lienholder && !known ? " selected" : ""}>Other (type the name)</option></select>
           <input type="text" class="${v.lienholder && !known ? "" : "hidden"}" data-other maxlength="80" placeholder="Company name" value="${v.lienholder && !known ? esc(v.lienholder) : ""}" style="margin-top:8px"><div class="err"></div></div>
       </div>`;
-    const chk = $("input[type=checkbox]", row), sel = $("select", row), other = $("[data-other]", row);
-    chk.onchange = () => { v.ownership = chk.checked ? "finance" : "own"; if (!chk.checked) v.lienholder = ""; save(); renderFin(); renderPkgInfo(); };
+    const card = row.closest("[data-vehicle]"), chk = $("[data-finchk]", card);
+    chk.checked = on; const sel = $("select", row), other = $("[data-other]", row);
+    chk.onchange = () => { v.ownership = chk.checked ? "finance" : "own"; if (!chk.checked) v.lienholder = "";
+      if (chk.checked && v._collapsed) $("[data-vtoggle]", card).click();  // open the car to pick the lienholder
+      save(); renderFin(); renderPkgInfo(); };
     $$("[data-own]", row).forEach(b => b.onchange = () => { v.ownership = b.dataset.own; save(); renderPkgInfo(); });
     sel.onchange = () => { clearErr(sel); if (sel.value === "__other") { v.lienholder = ""; other.classList.remove("hidden"); other.focus(); } else { v.lienholder = sel.value; other.classList.add("hidden"); other.value = ""; } save(); };
     other.oninput = () => { v.lienholder = other.value.trim(); clearErr(other); save(); };
