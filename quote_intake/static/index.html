@@ -58,7 +58,7 @@ input:focus,select:focus{outline:2px solid var(--blue);outline-offset:-1px;borde
 .btn-primary:disabled{opacity:.5}
 .btn-secondary{background:#fff;color:var(--blue);border:1px solid var(--border)}
 .btn-link{background:none;color:var(--blue);padding:8px 0;min-height:0;font-weight:500}
-.vtoggle{background:none;border:0;padding:0;font:inherit;font-weight:700;font-size:17px;color:inherit;cursor:pointer;display:flex;align-items:center;gap:6px;text-align:left}
+.vtoggle{background:none;border:0;padding:0;font:inherit;font-weight:700;font-size:17px;color:inherit;cursor:pointer;display:flex;align-items:baseline;gap:6px;text-align:left}
 .vtoggle .chev{display:inline-block;transition:transform .15s;color:var(--blue)}
 .vsum{font-weight:400;font-size:14px;color:#6b7280}
 [data-vehicle].collapsed .chev{transform:rotate(-90deg)}
@@ -68,6 +68,9 @@ input:focus,select:focus{outline:2px solid var(--blue);outline-offset:-1px;borde
 .finrow:empty{display:none}
 .vcompact{margin:4px 0 14px;padding:10px 12px;border-radius:10px;background:#f3f5f8;font-size:15px;line-height:1.5}
 .vcompact [data-vline1]{font-weight:600}
+[data-title]{flex-wrap:wrap;display:inline-flex;align-items:baseline;column-gap:10px;row-gap:2px}
+[data-title] .vin{font-family:ui-monospace,Menlo,monospace;font-weight:400;font-size:14px;color:#374151}
+[data-title] .tplate{font-weight:600;font-size:15px;color:#374151}
 .vcompact .vin{font-family:ui-monospace,Menlo,monospace;font-weight:400;font-size:14px;color:#374151}
 .field.locked{display:none}
 .row:not(:has(.field:not(.locked))){display:none}
@@ -640,17 +643,19 @@ function carLocked(v, i){
 function updateCompact(card, v){
   const L = carLocked(v, +card.dataset.index);
   Object.entries(L).forEach(([k, on]) => { const el = $(`[data-f="${k}"]`, card); if (el) el.closest(".field").classList.toggle("locked", on); });
-  const ymm = ["year", "make", "model"].filter(k => L[k]).map(k => esc(v[k])).join(" ");
-  const l1 = [ymm, L.vin ? `<span class="vin">${esc(v.vin)}</span>` : ""].filter(Boolean).join("&nbsp;&nbsp;");
-  const l2 = [L.plate_state ? esc(v.plate_state) : "", L.plate_number ? esc(v.plate_number) : ""].filter(Boolean).join("-");
-  $("[data-vline1]", card).innerHTML = l1; $("[data-vline2]", card).innerHTML = l2;
-  $("[data-vcompact]", card).classList.toggle("hidden", !l1 && !l2);
+  // Min (2026-12-29): the car's title is "1. 2023 Tesla Model 3", then the
+  // VIN, then state-plate, on one line that wraps on narrow screens.
+  const n = +card.dataset.index + 1, name = [v.year, v.make, v.model].filter(Boolean).map(esc).join(" ");
+  const plate = [v.plate_state, v.plate_number].filter(Boolean).map(esc).join("-");
+  $("[data-title]", card).innerHTML = (name ? `${n}. ${name}` : `Car ${n}`)
+    + (v.vin ? ` <span class="vin">${esc(v.vin)}</span>` : "") + (v.plate_number ? ` <span class="tplate">${plate}</span>` : "");
+  $("[data-vcompact]", card).classList.add("hidden");
   // Nothing to check when year, make and model are shown read-only.
   $("[data-decodemsg]", card).classList.toggle("hidden", L.year && L.make && L.model);
 }
 function carSummary(card, v){
   const t = [v.year, v.make, v.model].filter(Boolean).join(" ");
-  $("[data-vsum]", card).textContent = card.classList.contains("collapsed") && t ? `· ${t}` : "";
+  $("[data-vsum]", card).textContent = "";  // the title now names the car
 }
 // Auto loan and lease companies offered as lienholders on the Vehicles step.
 // Min (2026-12-28) asked for the top 100. No public ranking lists 100, so this

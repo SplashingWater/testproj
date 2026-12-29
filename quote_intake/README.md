@@ -57,11 +57,10 @@ Tests: `python3 -m unittest tests.test_quote_intake`
    sent); a mismatch with what the customer typed is flagged, not overwritten.
    A "Where do I find the VIN?" guide shows the door-frame sticker and the
    windshield corner, with photo tips.
-   Each car's details (Min, 2026-12-29): values read from the photos or the
-   VIN lookup (plate, state, VIN, year, make, model) show as two compact
-   read-only lines, e.g. "2023 Tesla Model 3  5YJ3E1EA0PF573272" and
-   "CA-9GOY821". Removing the photo clears them and shows the boxes again;
-   anything not read stays a box to type in.
+   Each car's title (Min, 2026-12-29) names the car on one wrapping line:
+   "1. 2023 Tesla Model 3  5YJ3E1EA0PF573272  CA-9GOY821". Values read from
+   the photos or the VIN lookup can't be edited; removing the photo clears
+   them and shows the boxes again. Anything not read stays a box to type in.
    Under each car's title, separate "Financed" and "Leased" checkboxes
    (Min, 2026-12-29; only one can be ticked). Either opens one lienholder
    box that stays visible when the car is folded. The lienholder comes
