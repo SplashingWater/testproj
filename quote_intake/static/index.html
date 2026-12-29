@@ -66,6 +66,11 @@ input:focus,select:focus{outline:2px solid var(--blue);outline-offset:-1px;borde
 [data-vehicle].collapsed h3{margin-bottom:0}
 [data-vehicle].collapsed .finmore{margin:10px 0 0}
 .finrow:empty{display:none}
+.vcompact{margin:4px 0 14px;padding:10px 12px;border-radius:10px;background:#f3f5f8;font-size:15px;line-height:1.5}
+.vcompact [data-vline1]{font-weight:600}
+.vcompact .vin{font-family:ui-monospace,Menlo,monospace;font-weight:400;font-size:14px;color:#374151}
+.field.locked{display:none}
+.row:not(:has(.field:not(.locked))){display:none}
 .finrow .finmore{margin:0 0 14px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:#fafbfd}
 .hright{display:flex;align-items:center;gap:18px;flex-basis:100%;padding-left:14.5px}
 .hfin{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
@@ -377,6 +382,7 @@ nav.footer .back{flex:0 0 96px}
     <h3><button type="button" class="vtoggle" data-vtoggle aria-expanded="true"><span class="chev" aria-hidden="true">▾</span> <span data-title>Car</span> <span class="vsum" data-vsum></span></button><span class="hright"><label class="hfin"><input type="checkbox" data-finchk="finance"> Financed</label><label class="hfin"><input type="checkbox" data-finchk="lease"> Leased</label></span></h3>
     <div class="finrow" data-fin></div>
     <div data-vbody>
+    <div class="vcompact hidden" data-vcompact><div data-vline1></div><div data-vline2></div></div>
     <div class="row" style="margin-top:14px">
       <div class="field" style="flex:1.4"><label class="lbl">Plate number</label><input type="text" data-f="plate_number" autocapitalize="characters" autocomplete="off" maxlength="10"><div class="err"></div></div>
       <div class="field"><label class="lbl">State</label><select data-f="plate_state" data-states data-optional></select><div class="err"></div></div>
@@ -458,7 +464,7 @@ const photoGen = {};
 const save = () => {
   sessionStorage.setItem("quoteIntake", JSON.stringify(S));
   // Keep a folded car's year/make/model summary current (photos can fill it).
-  document.querySelectorAll("[data-vehicle]").forEach(c => { const v = S.vehicles[c.dataset.index]; if (v) carSummary(c, v); });
+  document.querySelectorAll("[data-vehicle]").forEach(c => { const v = S.vehicles[c.dataset.index]; if (v) { carSummary(c, v); updateCompact(c, v); } });
 };
 
 const get = (path) => path.split(".").reduce((o, k) => o == null ? o : o[k], S);
@@ -577,6 +583,7 @@ function renderList(kind){
       const setFold = c => { item._collapsed = c; card.classList.toggle("collapsed", c); $("[data-vtoggle]", card).setAttribute("aria-expanded", String(!c)); carSummary(card, item); };
       $("[data-vtoggle]", card).onclick = () => { setFold(!item._collapsed); save(); };
       setFold(!!item._collapsed);
+      updateCompact(card, item);
     }
     // Min (2026-12-28): "Add another car" sits right after the newest car's photos
     // and adds the next car with its own VIN and plate photo places.
@@ -615,6 +622,31 @@ function renderList(kind){
   });
   if (kind === "drivers") renderLicSlots();
   if (kind === "vehicles") { renderVehPhotos(); renderFin(); }
+}
+// Min (2026-12-29): plate, state, VIN, year, make and model read from the
+// photos (or looked up from the VIN) show as two compact lines the customer
+// can't change: "2023 Tesla Model 3  5YJ3E1EA0PF573272" and "CA-9GOY821".
+// To fix a wrong read, they remove the photo, which clears it and shows the
+// boxes again. Anything not read from a photo stays a box they type in.
+function carLocked(v, i){
+  const pf = v._plate_filled || {}, dec = v._decoded || {};
+  // Locked only while the photo it came from is still here (photos are not
+  // kept across a reload), so the customer can always fix a wrong value.
+  const L = {vin: !!v.vin && v._vin_filled === v.vin && !!photos[`vin_${i}`]};
+  ["plate_number", "plate_state"].forEach(k => L[k] = !!v[k] && pf[k] === v[k] && !!photos[`plate_${i}`]);
+  ["year", "make", "model"].forEach(k => L[k] = !!v[k] && String(dec[k] ?? "") === String(v[k]));
+  return L;
+}
+function updateCompact(card, v){
+  const L = carLocked(v, +card.dataset.index);
+  Object.entries(L).forEach(([k, on]) => { const el = $(`[data-f="${k}"]`, card); if (el) el.closest(".field").classList.toggle("locked", on); });
+  const ymm = ["year", "make", "model"].filter(k => L[k]).map(k => esc(v[k])).join(" ");
+  const l1 = [ymm, L.vin ? `<span class="vin">${esc(v.vin)}</span>` : ""].filter(Boolean).join("&nbsp;&nbsp;");
+  const l2 = [L.plate_state ? esc(v.plate_state) : "", L.plate_number ? esc(v.plate_number) : ""].filter(Boolean).join("-");
+  $("[data-vline1]", card).innerHTML = l1; $("[data-vline2]", card).innerHTML = l2;
+  $("[data-vcompact]", card).classList.toggle("hidden", !l1 && !l2);
+  // Nothing to check when year, make and model are shown read-only.
+  $("[data-decodemsg]", card).classList.toggle("hidden", L.year && L.make && L.model);
 }
 function carSummary(card, v){
   const t = [v.year, v.make, v.model].filter(Boolean).join(" ");
