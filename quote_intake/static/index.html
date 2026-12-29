@@ -58,6 +58,12 @@ input:focus,select:focus{outline:2px solid var(--blue);outline-offset:-1px;borde
 .btn-primary:disabled{opacity:.5}
 .btn-secondary{background:#fff;color:var(--blue);border:1px solid var(--border)}
 .btn-link{background:none;color:var(--blue);padding:8px 0;min-height:0;font-weight:500}
+.vtoggle{background:none;border:0;padding:0;font:inherit;font-weight:700;font-size:17px;color:inherit;cursor:pointer;display:flex;align-items:center;gap:6px;text-align:left}
+.vtoggle .chev{display:inline-block;transition:transform .15s;color:var(--blue)}
+.vsum{font-weight:400;font-size:14px;color:#6b7280}
+[data-vehicle].collapsed .chev{transform:rotate(-90deg)}
+[data-vehicle].collapsed [data-vbody]{display:none}
+[data-vehicle].collapsed h3{margin-bottom:0}
 .btn-remove{background:none;border:0;color:var(--red);font:inherit;font-size:14px;cursor:pointer;padding:6px}
 .addcar-row{display:flex;justify-content:flex-end;margin:8px 0 4px}
 .addcar-row.hidden{display:none}
@@ -361,7 +367,8 @@ nav.footer .back{flex:0 0 96px}
 </template>
 <template id="vehicleTpl">
   <div class="card" data-vehicle>
-    <h3><span data-title>Car</span><button type="button" class="btn-remove" data-remove>Remove</button></h3>
+    <h3><button type="button" class="vtoggle" data-vtoggle aria-expanded="true"><span class="chev" aria-hidden="true">▾</span> <span data-title>Car</span> <span class="vsum" data-vsum></span></button><button type="button" class="btn-remove" data-remove>Remove</button></h3>
+    <div data-vbody>
     <div class="row" style="margin-top:14px">
       <div class="field" style="flex:1.4"><label class="lbl">Plate number</label><input type="text" data-f="plate_number" autocapitalize="characters" autocomplete="off" maxlength="10"><div class="err"></div></div>
       <div class="field"><label class="lbl">State</label><select data-f="plate_state" data-states data-optional></select><div class="err"></div></div>
@@ -390,6 +397,7 @@ nav.footer .back{flex:0 0 96px}
     <div class="field"><label class="lbl">Miles per year</label>
       <input type="number" data-f="annual_miles" inputmode="numeric" min="10000" max="100000" step="500"><div class="err"></div>
       <div class="hint" style="font-size:13px;margin-top:4px">We quote at least 10,000. Raise it if you drive more.</div></div>
+    </div>
   </div>
 </template>
 <datalist id="makes"><option>Toyota<option>Honda<option>Ford<option>Chevrolet<option>Nissan<option>Hyundai<option>Kia
@@ -439,7 +447,11 @@ const photos = {};   // "license_front_0" -> Blob
 // Bumped whenever a photo is added, replaced or removed, so a scan that was
 // still running for an older photo doesn't fill anything in afterwards.
 const photoGen = {};
-const save = () => sessionStorage.setItem("quoteIntake", JSON.stringify(S));
+const save = () => {
+  sessionStorage.setItem("quoteIntake", JSON.stringify(S));
+  // Keep a folded car's year/make/model summary current (photos can fill it).
+  document.querySelectorAll("[data-vehicle]").forEach(c => { const v = S.vehicles[c.dataset.index]; if (v) carSummary(c, v); });
+};
 
 const get = (path) => path.split(".").reduce((o, k) => o == null ? o : o[k], S);
 function set(path, val){
@@ -552,6 +564,12 @@ function renderList(kind){
       ? (i === 0 ? "You (main driver)" : `Driver ${i + 1}`) : `Car ${i + 1}`;
     $("[data-remove]", card).classList.toggle("hidden", list.length === 1);
     $("[data-remove]", card).onclick = () => { removeItem(kind, i); };
+    if (kind === "vehicles") {
+      // Min (2026-12-28): each car's details can be folded away.
+      const setFold = c => { item._collapsed = c; card.classList.toggle("collapsed", c); $("[data-vtoggle]", card).setAttribute("aria-expanded", String(!c)); carSummary(card, item); };
+      $("[data-vtoggle]", card).onclick = () => { setFold(!item._collapsed); save(); };
+      setFold(!!item._collapsed);
+    }
     // Min (2026-12-28): "Add another car" sits right after the newest car's photos
     // and adds the next car with its own VIN and plate photo places.
     if (kind === "drivers" && i === 0) { $("[data-relfield]", card).remove(); $("[data-maritalfield]", card).remove(); }
@@ -589,6 +607,10 @@ function renderList(kind){
   });
   if (kind === "drivers") renderLicSlots();
   if (kind === "vehicles") renderVehPhotos();
+}
+function carSummary(card, v){
+  const t = [v.year, v.make, v.model].filter(Boolean).join(" ");
+  $("[data-vsum]", card).textContent = card.classList.contains("collapsed") && t ? `· ${t}` : "";
 }
 function renderVehPhotos(){
   const box = $("#vehPhotos"); box.innerHTML = "";
@@ -987,6 +1009,8 @@ function showErrors(errs){
   for (const [path, msg] of Object.entries(errs)) {
     const el = fieldFor(path); if (!el) continue;
     const f = el.closest(".field"); f.classList.add("invalid"); $(".err", f).textContent = msg;
+    const folded = el.closest("[data-vehicle].collapsed");
+    if (folded) $("[data-vtoggle]", folded).click();
     if (!first) first = {el, path};
   }
   return first;
