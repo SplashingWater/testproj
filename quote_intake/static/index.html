@@ -372,7 +372,7 @@ nav.footer .back{flex:0 0 96px}
         <option value="1_2_years">1-2 years</option><option value="3_4_years">3-4 years</option>
         <option value="5_plus_years">5 or more years</option><option value="unknown">Unknown</option></select>
       <div class="hint" style="font-size:13px;margin-top:4px">Estimated from the model year. Change it if you bought the car more recently.</div><div class="err"></div></div>
-    <div class="field"><label class="lbl">Anti-theft device?</label>
+    <div class="field"><label class="lbl">Anti-theft device or connected car?</label>
       <select data-f="anti_theft"><option value="">Choose…</option><option value="yes">Yes</option><option value="no">No</option></select>
       <div class="hint" style="font-size:13px;margin-top:4px">Built-in tracking such as OnStar, FordPass Connect or Toyota Connected Services. Set from the model year (2023 or newer is Yes). Change it if that's not right for your car.</div><div class="err"></div></div>
     <div class="field"><label class="lbl">Main use</label>
@@ -1075,7 +1075,7 @@ function renderReview(){
   S.vehicles.forEach((v, i) => h += card(`Car ${i + 1}`, "vehicles", dl([["Car", `${v.year} ${v.make} ${v.model}`],
     ["Plate", v.plate_number ? `${v.plate_number} ${v.plate_state}` : ""], ["VIN", v.vin],
     ["Use", L(v.primary_use)], ["Miles / year", v.annual_miles ? Number(v.annual_miles).toLocaleString() : ""],
-    ["Plate photo", photos[`plate_${i}`] ? "Yes" : "No"], ["Anti-theft device", v.anti_theft === "yes" ? "Yes" : "No"], ["VIN photo", photos[`vin_${i}`] ? "Yes" : "No"]])));
+    ["Plate photo", photos[`plate_${i}`] ? "Yes" : "No"], ["Anti-theft device or connected car", v.anti_theft === "yes" ? "Yes" : "No"], ["VIN photo", photos[`vin_${i}`] ? "Yes" : "No"]])));
   h += card("Address & contact", "address", dl([["Address", `${a.street}${a.unit ? ", " + a.unit : ""}, ${a.city}, ${a.state} ${a.zip}`],
     ["Home", L(a.own_or_rent)], ["Email", S.contact.email], ["Phone", S.contact.phone]]));
   const oc = S.other_claims, lbl = (list, v) => (list.find(x => x[0] === v) || ["", v])[1];
