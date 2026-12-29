@@ -373,7 +373,7 @@ nav.footer .back{flex:0 0 96px}
 </template>
 <template id="vehicleTpl">
   <div class="card" data-vehicle>
-    <h3><button type="button" class="vtoggle" data-vtoggle aria-expanded="true"><span class="chev" aria-hidden="true">▾</span> <span data-title>Car</span> <span class="vsum" data-vsum></span></button><span class="hright"><label class="hfin"><input type="checkbox" data-finchk> Financed or leased</label><button type="button" class="btn-remove" data-remove>Remove</button></span></h3>
+    <h3><button type="button" class="vtoggle" data-vtoggle aria-expanded="true"><span class="chev" aria-hidden="true">▾</span> <span data-title>Car</span> <span class="vsum" data-vsum></span></button><span class="hright"><label class="hfin"><input type="checkbox" data-finchk> Financed or leased</label></span></h3>
     <div data-vbody>
     <div class="finrow" data-fin></div>
     <div class="row" style="margin-top:14px">
@@ -569,8 +569,8 @@ function renderList(kind){
     card.dataset.index = i;
     $("[data-title]", card).textContent = kind === "drivers"
       ? (i === 0 ? "You (main driver)" : `Driver ${i + 1}`) : `Car ${i + 1}`;
-    $("[data-remove]", card).classList.toggle("hidden", list.length === 1);
-    $("[data-remove]", card).onclick = () => { removeItem(kind, i); };
+    const rmBtn = $("[data-remove]", card);
+    if (rmBtn) { rmBtn.classList.toggle("hidden", list.length === 1); rmBtn.onclick = () => { removeItem(kind, i); }; }
     if (kind === "vehicles") {
       // Min (2026-12-28): each car's details can be folded away.
       const setFold = c => { item._collapsed = c; card.classList.toggle("collapsed", c); $("[data-vtoggle]", card).setAttribute("aria-expanded", String(!c)); carSummary(card, item); };
@@ -774,6 +774,13 @@ function applyConfirm(ok){
 const NOT_SR22 = "Sorry, right now we can't quote drivers who need an SR-22 filing.";
 const NOT_VALID = "Sorry, we can only quote drivers whose license has been valid, with no expiration, suspension or revocation, for the last 3 years.";
 const NOT_CLEAN = "Sorry, we can only quote drivers with no accidents, tickets or DUIs in the last 3 years right now.";
+function carIsBlank(i){
+  const v = S.vehicles[i];
+  return i > 0 && !photos[`vin_${i}`] && !photos[`plate_${i}`] && !v.vin && !v.year && !v.make && !v.model && !v.plate_number && v.ownership === "own";
+}
+function dropBlankCars(){
+  for (let i = S.vehicles.length - 1; i > 0; i--) if (carIsBlank(i)) removeItem("vehicles", i);
+}
 function removeItem(kind, i){
   S[kind].splice(i, 1);
   // Re-key photos so indexes stay aligned with the list.
@@ -898,6 +905,7 @@ function removePhoto(kind, i, slot){
     $("[data-platemsg]", vph(i)).innerHTML = "";
   }
   save();
+  if (kind === "vehicles" && carIsBlank(i)) removeItem("vehicles", i);
 }
 function clearLicenseFill(card, i){
   const d = S.drivers[i], filled = d._filled || {};
@@ -1092,6 +1100,7 @@ function stepOf(path){
 function req(errs, path, v, msg = "Required"){ if (v === "" || v == null) errs[path] = msg; }
 function validateStep(step){
   const e = {};
+  if (step === "vehicles") dropBlankCars();
   if (step === "drivers") {
     if (S.screen.confirm == null) e["screen.confirm"] = "Please choose Confirm or Deny";
     else if (!S.screen.confirm) e["screen.confirm"] = DENIED;
