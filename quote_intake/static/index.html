@@ -59,6 +59,9 @@ input:focus,select:focus{outline:2px solid var(--blue);outline-offset:-1px;borde
 .btn-secondary{background:#fff;color:var(--blue);border:1px solid var(--border)}
 .btn-link{background:none;color:var(--blue);padding:8px 0;min-height:0;font-weight:500}
 .btn-remove{background:none;border:0;color:var(--red);font:inherit;font-size:14px;cursor:pointer;padding:6px}
+.addcar-row{display:flex;justify-content:flex-end;margin:8px 0 4px}
+.addcar-row.hidden{display:none}
+.btn-addcar{width:auto;padding:8px 14px;font-size:15px;border:1.5px dashed var(--blue);background:var(--blue-l);color:var(--blue)}
 .btn-add{width:100%;border:1.5px dashed var(--blue);background:var(--blue-l);color:var(--blue)}
 nav.footer{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--border);
   padding:12px 16px calc(12px + env(safe-area-inset-bottom));display:flex;gap:10px;z-index:5}
@@ -170,7 +173,6 @@ nav.footer .back{flex:0 0 96px}
   <h2>Which cars?</h2>
   <p class="lead">Take a photo of each car's VIN, then its license plate. We'll fill in the VIN for you to check.</p>
   <div id="vehicles"></div>
-  <button type="button" class="btn btn-add" id="addVehicle">+ Add another car</button>
 </section>
 
 <!-- 3. Address + contact -->
@@ -325,6 +327,7 @@ nav.footer .back{flex:0 0 96px}
         <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><rect x="2" y="7" width="20" height="10" rx="2"/><path d="M6 12h3M11 12h3M16 12h2"/></svg>
         <strong>License plate photo</strong><span>back of the car</span></label>
     </div>
+    <div class="addcar-row"><button type="button" class="btn btn-addcar" data-addcar>+ Add another car</button></div>
     <div data-vinmsg></div>
     <div data-platemsg></div>
     <details class="vinguide" open>
@@ -537,6 +540,10 @@ function renderList(kind){
       ? (i === 0 ? "You (main driver)" : `Driver ${i + 1}`) : `Car ${i + 1}`;
     $("[data-remove]", card).classList.toggle("hidden", list.length === 1);
     $("[data-remove]", card).onclick = () => { removeItem(kind, i); };
+    // Min (2026-12-28): "Add another car" sits right after the newest car's photos
+    // and adds the next car with its own VIN and plate photo places.
+    const addCar = $("[data-addcar]", card);
+    if (addCar) { addCar.parentElement.classList.toggle("hidden", i !== list.length - 1 || list.length >= MAX); addCar.onclick = addVehicle; }
     if (kind === "drivers" && i === 0) { $("[data-relfield]", card).remove(); $("[data-maritalfield]", card).remove(); }
     $$("select[data-states]", card).forEach(fillStates);
     $$("[data-f]", card).forEach(el => {
@@ -571,7 +578,6 @@ function renderList(kind){
     if (kind === "drivers") updateYearsNote(card, item);
     box.append(card);
   });
-  if (kind === "vehicles") $("#addVehicle").classList.toggle("hidden", list.length >= MAX);
   if (kind === "drivers") renderLicSlots();
 }
 // Agency rule: assume first licensed at 16 (can be raised to 55); years
@@ -706,7 +712,7 @@ $("#addTyped").onclick = () => {
   if (S.drivers.length >= MAX) { $("#licLimit").textContent = `You can add up to ${MAX} drivers here. For more, please call us at (800) 888-8424.`; return; }
   S.drivers.push(newDriver()); save(); renderList("drivers"); autoMarital(); $$("[data-driver]").at(-1).scrollIntoView({behavior:"smooth"});
 };
-$("#addVehicle").onclick = () => { S.vehicles.push(blankVehicle()); save(); renderList("vehicles"); $$("[data-vehicle]").at(-1).scrollIntoView({behavior:"smooth"}); };
+function addVehicle(){ S.vehicles.push(blankVehicle()); save(); renderList("vehicles"); $(".photo-row", $$("[data-vehicle]").at(-1)).scrollIntoView({behavior:"smooth", block:"center"}); }
 
 // ─── Photos ────────────────────────────────────────────────────────────────
 function setupPhoto(ph, kind, i){
