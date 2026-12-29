@@ -336,6 +336,18 @@ class ThreadingServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
     allow_reuse_address = True
 
 
+def photo_reading_status():
+    """One line for the Terminal: can this window read license, VIN and plate photos?"""
+    try:
+        import anthropic  # noqa: F401
+    except ImportError:
+        return "Photo reading: OFF. The anthropic package isn't installed (pip install anthropic)."
+    if not (os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN")):
+        return ("Photo reading: probably OFF. No ANTHROPIC_API_KEY is set in this Terminal window. "
+                "Stop with Ctrl+C, enter the key, and start again.")
+    return "Photo reading: ON (API key found in this window)."
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--host", default="127.0.0.1",
@@ -349,6 +361,7 @@ def main():
     threading.Thread(target=purge_loop, args=(Handler.store,), daemon=True).start()
     print(f"Quote intake running at http://{args.host}:{args.port}")
     print(f"Saving requests to {Handler.store.data_dir}")
+    print(photo_reading_status())
     try:
         server.serve_forever()
     except KeyboardInterrupt:
