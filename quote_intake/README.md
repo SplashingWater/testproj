@@ -57,10 +57,9 @@ Tests: `python3 -m unittest tests.test_quote_intake`
    sent); a mismatch with what the customer typed is flagged, not overwritten.
    A "Where do I find the VIN?" guide shows the door-frame sticker and the
    windshield corner, with photo tips.
-   In each car's title line, a "Financed or leased" checkbox
-   (Min, 2026-12-28). A checked car opens a lienholder box that stays
-   visible when the car is folded (no loan-or-lease question, Min 2026-12-29;
-   it is sent to MOTER as financed). The lienholder comes
+   Under each car's title, separate "Financed" and "Leased" checkboxes
+   (Min, 2026-12-29; only one can be ticked). Either opens one lienholder
+   box that stays visible when the car is folded. The lienholder comes
    from a list of 100 large U.S. auto lenders (or the customer types one).
    Unchecked cars are sent as owned.
    Weather, theft and glass claims are not asked (Min, 2026-12-28); the

@@ -67,7 +67,7 @@ input:focus,select:focus{outline:2px solid var(--blue);outline-offset:-1px;borde
 [data-vehicle].collapsed .finmore{margin:10px 0 0}
 .finrow:empty{display:none}
 .finrow .finmore{margin:0 0 14px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:#fafbfd}
-.hright{display:flex;align-items:center;gap:4px;flex-basis:100%;padding-left:14.5px}
+.hright{display:flex;align-items:center;gap:18px;flex-basis:100%;padding-left:14.5px}
 .hfin{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
 .hfin input{width:20px;height:20px}
 [data-vehicle] h3{flex-wrap:wrap;gap:6px}
@@ -374,7 +374,7 @@ nav.footer .back{flex:0 0 96px}
 </template>
 <template id="vehicleTpl">
   <div class="card" data-vehicle>
-    <h3><button type="button" class="vtoggle" data-vtoggle aria-expanded="true"><span class="chev" aria-hidden="true">▾</span> <span data-title>Car</span> <span class="vsum" data-vsum></span></button><span class="hright"><label class="hfin"><input type="checkbox" data-finchk> Financed or leased</label></span></h3>
+    <h3><button type="button" class="vtoggle" data-vtoggle aria-expanded="true"><span class="chev" aria-hidden="true">▾</span> <span data-title>Car</span> <span class="vsum" data-vsum></span></button><span class="hright"><label class="hfin"><input type="checkbox" data-finchk="finance"> Financed</label><label class="hfin"><input type="checkbox" data-finchk="lease"> Leased</label></span></h3>
     <div class="finrow" data-fin></div>
     <div data-vbody>
     <div class="row" style="margin-top:14px">
@@ -665,10 +665,15 @@ function renderFin(){
           <select id="vehicles_${i}_lienholder"><option value="">Choose…</option>${LIENHOLDERS.map(n => `<option${n === v.lienholder ? " selected" : ""}>${esc(n)}</option>`).join("")}<option value="__other"${v.lienholder && !known ? " selected" : ""}>Other (type the name)</option></select>
           <input type="text" class="${v.lienholder && !known ? "" : "hidden"}" data-other maxlength="80" placeholder="Company name" value="${v.lienholder && !known ? esc(v.lienholder) : ""}" style="margin-top:8px"><div class="err"></div></div>
       </div>`;
-    const card = row.closest("[data-vehicle]"), chk = $("[data-finchk]", card);
-    chk.checked = on; const sel = $("select", row), other = $("[data-other]", row);
-    chk.onchange = () => { v.ownership = chk.checked ? "finance" : "own"; if (!chk.checked) v.lienholder = "";
-      save(); renderFin(); renderPkgInfo(); };
+    // Min (2026-12-29): separate Financed and Leased boxes (only one can be
+    // ticked) sharing one lienholder choice.
+    const card = row.closest("[data-vehicle]");
+    $$("[data-finchk]", card).forEach(chk => {
+      chk.checked = v.ownership === chk.dataset.finchk;
+      chk.onchange = () => { v.ownership = chk.checked ? chk.dataset.finchk : "own"; if (!chk.checked) v.lienholder = "";
+        save(); renderFin(); renderPkgInfo(); };
+    });
+    const sel = $("select", row), other = $("[data-other]", row);
     sel.onchange = () => { clearErr(sel); if (sel.value === "__other") { v.lienholder = ""; other.classList.remove("hidden"); other.focus(); } else { v.lienholder = sel.value; other.classList.add("hidden"); other.value = ""; } save(); };
     other.oninput = () => { v.lienholder = other.value.trim(); clearErr(other); save(); };
   });
@@ -1159,7 +1164,7 @@ function renderReview(){
       ["Years licensed", yearsLicensed(d)], ["Accidents, tickets, DUIs (3 yrs)", d.clean_record ? "None" : "Yes"], ["License photo", photos[`license_front_${i}`] ? "Yes" : "No"]]));
   });
   S.vehicles.forEach((v, i) => h += card(`Car ${i + 1}`, "vehicles", dl([["Car", `${v.year} ${v.make} ${v.model}`],
-    ["Plate", v.plate_number ? `${v.plate_number} ${v.plate_state}` : ""], ["VIN", v.vin], ["Financed or leased", v.ownership === "own" ? "No" : `Yes, ${v.lienholder}`],
+    ["Plate", v.plate_number ? `${v.plate_number} ${v.plate_state}` : ""], ["VIN", v.vin], ["Financed or leased", v.ownership === "own" ? "No" : `${v.ownership === "lease" ? "Leased" : "Financed"}, ${v.lienholder}`],
     ["Use", L(v.primary_use)], ["Miles / year", v.annual_miles ? Number(v.annual_miles).toLocaleString() : ""],
     ["Plate photo", photos[`plate_${i}`] ? "Yes" : "No"], ["Anti-theft device or connected car", v.anti_theft === "yes" ? "Yes" : "No"], ["VIN photo", photos[`vin_${i}`] ? "Yes" : "No"]])));
   h += card("Address & contact", "address", dl([["Address", `${a.street}${a.unit ? ", " + a.unit : ""}, ${a.city}, ${a.state} ${a.zip}`],
