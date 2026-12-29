@@ -64,6 +64,11 @@ input:focus,select:focus{outline:2px solid var(--blue);outline-offset:-1px;borde
 [data-vehicle].collapsed .chev{transform:rotate(-90deg)}
 [data-vehicle].collapsed [data-vbody]{display:none}
 [data-vehicle].collapsed h3{margin-bottom:0}
+.finrow{border-top:1px solid var(--border);padding:10px 0}
+.finrow:first-child{border-top:0}
+.finrow .chk{display:flex;gap:10px;align-items:center;font-weight:600;cursor:pointer}
+.finrow .chk input{width:22px;height:22px}
+.finrow .finmore{margin:10px 0 0 32px}
 .btn-remove{background:none;border:0;color:var(--red);font:inherit;font-size:14px;cursor:pointer;padding:6px}
 .addcar-row{display:flex;justify-content:flex-end;margin:8px 0 4px}
 .addcar-row.hidden{display:none}
@@ -207,6 +212,12 @@ nav.footer .back{flex:0 0 96px}
     <div class="addcar-row"><button type="button" class="btn btn-addcar" id="addVehicle">+ Add another car</button></div>
   </div>
   <div id="vehicles"></div>
+  <!-- Min (2026-12-28): which cars have a loan or lease, and the lienholder. -->
+  <div class="card" id="finCard" style="margin-top:14px">
+    <h3>Financed or leased cars</h3>
+    <p class="hint" style="margin:-4px 0 8px;font-size:14px">Check each car that has a loan or lease. Leave the rest unchecked.</p>
+    <div id="finList"></div>
+  </div>
 </section>
 
 <!-- 3. Address + contact -->
@@ -417,7 +428,7 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const blankDriver = () => ({first_name:"",last_name:"",date_of_birth:"",marital_status:"",relationship:"",
   license_number:"",license_state:"CA",age_first_licensed:"16",gender:"",clean_record:null,license_valid_3yr:null,sr22_required:null,_scanned:false});
 // Agency rule (Min, 2026-12-28): the paid-off question is not asked; every car is sent as owned.
-const blankVehicle = (own = "own") => ({year:"",make:"",model:"",vin:"",plate_number:"",plate_state:"",ownership:own,primary_use:"commute",annual_miles:"10000",tenure:"",anti_theft:""});
+const blankVehicle = (own = "own") => ({year:"",make:"",model:"",vin:"",plate_number:"",plate_state:"",ownership:own,lienholder:"",primary_use:"commute",annual_miles:"10000",tenure:"",anti_theft:""});
 // Agency rule (Min, 2026-12-24): coverage starts today unless changed.
 const defaultEff = () => iso(new Date());
 function iso(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
@@ -451,6 +462,7 @@ const save = () => {
   sessionStorage.setItem("quoteIntake", JSON.stringify(S));
   // Keep a folded car's year/make/model summary current (photos can fill it).
   document.querySelectorAll("[data-vehicle]").forEach(c => { const v = S.vehicles[c.dataset.index]; if (v) carSummary(c, v); });
+  document.querySelectorAll("[data-finname]").forEach(el => { const v = S.vehicles[el.dataset.finname]; if (v) { const n = [v.year, v.make, v.model].filter(Boolean).join(" "); el.textContent = n ? "· " + n : ""; } });
 };
 
 const get = (path) => path.split(".").reduce((o, k) => o == null ? o : o[k], S);
@@ -606,11 +618,66 @@ function renderList(kind){
     box.append(card);
   });
   if (kind === "drivers") renderLicSlots();
-  if (kind === "vehicles") renderVehPhotos();
+  if (kind === "vehicles") { renderVehPhotos(); renderFin(); }
 }
 function carSummary(card, v){
   const t = [v.year, v.make, v.model].filter(Boolean).join(" ");
   $("[data-vsum]", card).textContent = card.classList.contains("collapsed") && t ? `· ${t}` : "";
+}
+// Auto loan and lease companies offered as lienholders on the Vehicles step.
+// Min (2026-12-28) asked for the top 100. No public ranking lists 100, so this
+// is a hand-picked list of large U.S. lenders and lessors: carmaker finance
+// companies, national banks, auto finance companies, and big credit unions
+// (California ones especially). "Other" lets the customer type any name.
+const LIENHOLDERS = [
+  "Acura Financial Services", "Alliant Credit Union", "Ally Financial", "America First Credit Union",
+  "American Credit Acceptance", "American Honda Finance", "Audi Financial Services", "Bank of America",
+  "BECU", "Bethpage Federal Credit Union", "BMO Bank", "BMW Financial Services",
+  "Bridgecrest (Carvana, DriveTime)", "Cal Coast Credit Union", "Capital One Auto Finance", "CarMax Auto Finance",
+  "Chase Auto", "Chevron Federal Credit Union", "Chrysler Capital", "Citizens Bank",
+  "Consumer Portfolio Services (CPS)", "Credit Acceptance", "Delta Community Credit Union", "Digital Federal Credit Union (DCU)",
+  "Exeter Finance", "Fifth Third Bank", "First Tech Federal Credit Union", "Flagship Credit Acceptance",
+  "Ford Credit", "Genesis Finance", "Global Lending Services (GLS)", "GM Financial",
+  "Golden 1 Credit Union", "Honda Financial Services", "Huntington National Bank", "Hyundai Motor Finance",
+  "INFINITI Financial Services", "Jaguar Land Rover Financial Group", "KeyBank", "Kia Finance",
+  "Kinecta Federal Credit Union", "LA Financial Federal Credit Union", "Lake Michigan Credit Union", "Langley Federal Credit Union",
+  "Lexus Financial Services", "LightStream", "Lincoln Automotive Financial Services", "Lobel Financial",
+  "Logix Federal Credit Union", "Lucid Financial Services", "M&T Bank", "Mazda Financial Services",
+  "Mechanics Bank", "Mercedes-Benz Financial Services", "MINI Financial Services", "Mission Federal Credit Union",
+  "Mitsubishi Motors Financial Services", "Mountain America Credit Union", "Navy Federal Credit Union", "Nissan Motor Acceptance Company (NMAC)",
+  "Orange County's Credit Union", "Patelco Credit Union", "PenFed Credit Union", "PNC Bank",
+  "Porsche Financial Services", "Premier America Credit Union", "Prestige Financial Services", "Provident Credit Union",
+  "Redwood Credit Union", "Regions Bank", "San Diego County Credit Union", "Santander Consumer USA",
+  "SchoolsFirst Federal Credit Union", "Security Service Federal Credit Union", "Star One Credit Union", "Stellantis Financial Services",
+  "Subaru Motors Finance", "Suncoast Credit Union", "TD Auto Finance", "Teachers Federal Credit Union",
+  "Tesla Finance", "Toyota Financial Services", "Travis Credit Union", "Truist",
+  "U.S. Bank", "United Auto Credit", "USAA", "Veros Credit",
+  "Volkswagen Credit", "Volvo Car Financial Services", "VyStar Credit Union", "Wells Fargo Auto",
+  "Wescom Financial", "Western Funding", "Westlake Financial", "Wilshire Consumer Credit",
+  "World Omni Financial", "Arvest Bank", "First Investors Financial Services", "Lendbuzz",
+];
+function renderFin(){
+  const box = $("#finList"); box.innerHTML = "";
+  S.vehicles.forEach((v, i) => {
+    const on = v.ownership === "finance" || v.ownership === "lease";
+    const name = [v.year, v.make, v.model].filter(Boolean).join(" ");
+    const known = LIENHOLDERS.includes(v.lienholder);
+    const row = document.createElement("div"); row.className = "finrow";
+    row.innerHTML = `<label class="chk"><input type="checkbox" ${on ? "checked" : ""}> Car ${i + 1} <span style="font-weight:400" data-finname="${i}">${name ? "· " + esc(name) : ""}</span></label>
+      <div class="finmore${on ? "" : " hidden"}">
+        <div class="field"><span class="lbl">Loan or lease?</span>
+          <div class="seg"><label><input type="radio" name="fin_own_${i}" data-own="finance"${v.ownership === "finance" ? " checked" : ""}><span>Loan</span></label><label><input type="radio" name="fin_own_${i}" data-own="lease"${v.ownership === "lease" ? " checked" : ""}><span>Lease</span></label></div></div>
+        <div class="field"><label class="lbl" for="vehicles_${i}_lienholder">Lienholder (the loan or lease company)</label>
+          <select id="vehicles_${i}_lienholder"><option value="">Choose…</option>${LIENHOLDERS.map(n => `<option${n === v.lienholder ? " selected" : ""}>${esc(n)}</option>`).join("")}<option value="__other"${v.lienholder && !known ? " selected" : ""}>Other (type the name)</option></select>
+          <input type="text" class="${v.lienholder && !known ? "" : "hidden"}" data-other maxlength="80" placeholder="Company name" value="${v.lienholder && !known ? esc(v.lienholder) : ""}" style="margin-top:8px"><div class="err"></div></div>
+      </div>`;
+    const chk = $("input[type=checkbox]", row), sel = $("select", row), other = $("[data-other]", row);
+    chk.onchange = () => { v.ownership = chk.checked ? "finance" : "own"; if (!chk.checked) v.lienholder = ""; save(); renderFin(); renderPkgInfo(); };
+    $$("[data-own]", row).forEach(b => b.onchange = () => { v.ownership = b.dataset.own; save(); renderPkgInfo(); });
+    sel.onchange = () => { clearErr(sel); if (sel.value === "__other") { v.lienholder = ""; other.classList.remove("hidden"); other.focus(); } else { v.lienholder = sel.value; other.classList.add("hidden"); other.value = ""; } save(); };
+    other.oninput = () => { v.lienholder = other.value.trim(); clearErr(other); save(); };
+    box.append(row);
+  });
 }
 function renderVehPhotos(){
   const box = $("#vehPhotos"); box.innerHTML = "";
@@ -1047,6 +1114,7 @@ function validateStep(step){
   if (step === "vehicles") {
   }
   if (step === "vehicles") S.vehicles.forEach((v, i) => {
+    if ((v.ownership === "finance" || v.ownership === "lease") && !v.lienholder) e[`vehicles.${i}.lienholder`] = "Choose the loan or lease company";
     ["year","make","model","tenure","anti_theft","primary_use","annual_miles"].forEach(k => req(e, `vehicles.${i}.${k}`, v[k]));
     if (!v.vin) e[`vehicles.${i}.vin`] = "Take a photo of the VIN, or type it from your registration or insurance card";
     if (v.annual_miles !== "" && Number(v.annual_miles) < 10000) e[`vehicles.${i}.annual_miles`] = "Miles per year can't be less than 10,000";
@@ -1088,7 +1156,7 @@ function renderReview(){
       ["Years licensed", yearsLicensed(d)], ["Accidents, tickets, DUIs (3 yrs)", d.clean_record ? "None" : "Yes"], ["License photo", photos[`license_front_${i}`] ? "Yes" : "No"]]));
   });
   S.vehicles.forEach((v, i) => h += card(`Car ${i + 1}`, "vehicles", dl([["Car", `${v.year} ${v.make} ${v.model}`],
-    ["Plate", v.plate_number ? `${v.plate_number} ${v.plate_state}` : ""], ["VIN", v.vin],
+    ["Plate", v.plate_number ? `${v.plate_number} ${v.plate_state}` : ""], ["VIN", v.vin], ["Loan or lease", v.ownership === "own" ? "No" : `${v.ownership === "lease" ? "Lease" : "Loan"}: ${v.lienholder}`],
     ["Use", L(v.primary_use)], ["Miles / year", v.annual_miles ? Number(v.annual_miles).toLocaleString() : ""],
     ["Plate photo", photos[`plate_${i}`] ? "Yes" : "No"], ["Anti-theft device or connected car", v.anti_theft === "yes" ? "Yes" : "No"], ["VIN photo", photos[`vin_${i}`] ? "Yes" : "No"]])));
   h += card("Address & contact", "address", dl([["Address", `${a.street}${a.unit ? ", " + a.unit : ""}, ${a.city}, ${a.state} ${a.zip}`],

@@ -89,12 +89,23 @@ class SchemaTests(unittest.TestCase):
             schema.normalize(valid(vehicles=[v]), today=TODAY)
 
     def test_financed_car_needs_physical_damage(self):
-        v = dict(valid()["vehicles"][0], ownership="finance")
+        v = dict(valid()["vehicles"][0], ownership="finance", lienholder="Ally Financial")
         out = schema.normalize(valid(vehicles=[v]), today=TODAY)
         smin = out["coverage"]["options"][0]
         self.assertFalse(smin["available"])
         self.assertIn("lender", smin["unavailable_reason"])
         self.assertEqual(out["coverage"]["um_rejection_required"], [])
+
+    def test_financed_car_needs_lienholder(self):
+        v = dict(valid()["vehicles"][0], ownership="lease")
+        with self.assertRaises(schema.ValidationError) as cm:
+            schema.normalize(valid(vehicles=[v]), today=TODAY)
+        self.assertIn("vehicles.0.lienholder", cm.exception.errors)
+        v["lienholder"] = "Toyota Financial Services"
+        out = schema.normalize(valid(vehicles=[v]), today=TODAY)
+        self.assertEqual(out["vehicles"][0]["lienholder"], "Toyota Financial Services")
+        owned = dict(valid()["vehicles"][0], ownership="own", lienholder="Ally Financial")
+        self.assertEqual(schema.normalize(valid(vehicles=[owned]), today=TODAY)["vehicles"][0]["lienholder"], "")
 
     def test_california_only(self):
         a = dict(valid()["address"], state="NV", zip="89101")
@@ -413,7 +424,7 @@ class ServerTests(unittest.TestCase):
             return e.code, json.load(e)
 
     def test_three_options_prices_and_choice(self):
-        v = dict(valid()["vehicles"][0], ownership="lease")
+        v = dict(valid()["vehicles"][0], ownership="lease", lienholder="Toyota Financial Services")
         data = valid(vehicles=[v], coverage={"effective_date": (date.today() + timedelta(days=3)).isoformat()})
         status, body = self.post("/api/quote-requests", {"data": json.dumps(data)}, {})
         self.assertEqual(status, 201, body)

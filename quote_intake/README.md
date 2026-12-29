@@ -21,9 +21,7 @@ Tests: `python3 -m unittest tests.test_quote_intake`
    problems No; SR-22 No), then "I confirm all above answers are true" with
    Confirm / Deny. Only Confirm sets the driver answers; Deny stops the quote
    with the agency phone number. The wording and confirmation time are saved
-   as `screening` on the request. The form doesn't ask whether cars are paid
-   off, financed or leased (Min removed both questions, 2026-12-28): every car
-   is sent as owned.
+   as `screening` on the request.
 1. **Drivers**: photo of the front of each driver's license (Min,
    2026-12-28). Two places show at the top ("Your license" and "Second
    driver's license (if any)"); "Add more driver's license" adds another
@@ -59,6 +57,10 @@ Tests: `python3 -m unittest tests.test_quote_intake`
    sent); a mismatch with what the customer typed is flagged, not overwritten.
    A "Where do I find the VIN?" guide shows the door-frame sticker and the
    windshield corner, with photo tips.
+   Below the cars, "Financed or leased cars" (Min, 2026-12-28) lists each
+   car with a checkbox. A checked car picks Loan or Lease and a lienholder
+   from a list of 100 large U.S. auto lenders (or types another name).
+   Unchecked cars are sent as owned.
    Weather, theft and glass claims are not asked (Min, 2026-12-28); the
    request is sent with none.
 3. **Address & contact**: garaging address defaults to the main driver's

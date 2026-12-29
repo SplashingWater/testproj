@@ -42,7 +42,7 @@ class PlanTests(unittest.TestCase):
                 self.assertIsNone(option["per_car"][extra])
 
     def test_financed_car_skips_the_minimum(self):
-        car = dict(valid()["vehicles"][0], ownership="finance")
+        car = dict(valid()["vehicles"][0], ownership="finance", lienholder="Ally Financial")
         plan = build(record(vehicles=[car]))
         self.assertEqual(list(plan["options"]), ["standard", "premium"])
         self.assertIn("state_minimum", plan["skipped"])
@@ -106,7 +106,7 @@ class PracticeRunTests(unittest.TestCase):
     def test_family_two_cars_and_theft_claim(self):
         cars = [dict(valid()["vehicles"][0], year="2003", make="Honda", model="Accord"),
                 dict(valid()["vehicles"][0], year="1989", make="MCI", model="Bus",
-                     vin="1M8GDM9AXKP042788", ownership="lease")]
+                     vin="1M8GDM9AXKP042788", ownership="lease", lienholder="BMW Financial Services")]
         main = dict(valid()["drivers"][0], marital_status="married")
         out = self.run_practice(record(vehicles=cars, drivers=[main, spouse()]))
         self.assertEqual(out["state_minimum"]["status"], "not_available")
