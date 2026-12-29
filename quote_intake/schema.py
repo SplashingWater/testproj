@@ -311,7 +311,8 @@ def normalize(raw, today=None):
             "plate_number": re.sub(r"\s+", " ", _s(rv.get("plate_number"))).upper(),
             "plate_state": c.choice(f"{p}.plate_state", _s(rv.get("plate_state")).upper(),
                                     US_STATES, required=False),
-            "ownership": c.choice(f"{p}.ownership", _s(rv.get("ownership")), OWNERSHIP),
+            # Agency rule (Min, 2026-12-28): not asked on the form; blank means owned.
+            "ownership": c.choice(f"{p}.ownership", _s(rv.get("ownership")) or "own", OWNERSHIP),
             "tenure": c.choice(f"{p}.tenure", _s(rv.get("tenure")), TENURE),
             # Agency rule (Min, 2026-12-24): starts as Yes for model year 2023
             # or newer, No for older; the customer sees it and can change it.

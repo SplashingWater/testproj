@@ -16,16 +16,14 @@ Tests: `python3 -m unittest tests.test_quote_intake`
 
 ## Flow
 
-0. **Three quick questions** (top of the first screen): every driver's license
-   valid with no expiry, suspension or revocation in 3 years ("No" declines), any accidents, tickets
-   or DUIs in 3 years ("Yes" declines the quote), and whether the cars are
-   paid off, financed or leased (applied to each car, changeable per car).
-   Screening (Min, 2026-12-28): five questions with fixed answers shown as
-   ticked boxes (family Yes; accidents/tickets/DUI No; license
-   problems No; SR-22 No; own/finance/lease all cars Yes), then "I confirm all
-   above answers are true" with Confirm / Deny. Only Confirm sets the driver
-   answers; Deny stops the quote with the agency phone number. The wording
-   and confirmation time are saved as `screening` on the request.
+0. **Quick questions** (Min, 2026-12-28): four questions with fixed answers
+   shown as ticked boxes (family Yes; accidents/tickets/DUI No; license
+   problems No; SR-22 No), then "I confirm all above answers are true" with
+   Confirm / Deny. Only Confirm sets the driver answers; Deny stops the quote
+   with the agency phone number. The wording and confirmation time are saved
+   as `screening` on the request. The form doesn't ask whether cars are paid
+   off, financed or leased (Min removed both questions, 2026-12-28): every car
+   is sent as owned.
 1. **Drivers**: photo of the front of each driver's license (Min,
    2026-12-28). Two places show at the top ("Your license" and "Second
    driver's license (if any)"); "Add more driver's license" adds another
@@ -41,7 +39,7 @@ Tests: `python3 -m unittest tests.test_quote_intake`
    they had any accidents, tickets or DUIs in 3 years (agency rule: clean
    records only, so "yes" stops the quote with a polite message).
 2. **Vehicles**: plate photo and VIN sticker photo (the VIN is read from its
-   barcode, or by AI, and checked with the VIN check digit), plate or VIN, year/make/model, ownership,
+   barcode, or by AI, and checked with the VIN check digit), plate or VIN, year/make/model,
    how long they've had it (estimated from the model year,
    under a year = 6-12 months; editable), use (defaults to commute), annual
    anti-theft device (Yes for model year 2023+, else No; customer can change), miles
