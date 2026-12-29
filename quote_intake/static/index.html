@@ -64,6 +64,7 @@ input:focus,select:focus{outline:2px solid var(--blue);outline-offset:-1px;borde
 [data-vehicle].collapsed .chev{transform:rotate(-90deg)}
 [data-vehicle].collapsed [data-vbody]{display:none}
 [data-vehicle].collapsed h3{margin-bottom:0}
+[data-vehicle].collapsed .finmore{margin:10px 0 0}
 .finrow:empty{display:none}
 .finrow .finmore{margin:0 0 14px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:#fafbfd}
 .hright{display:flex;align-items:center;gap:4px;flex-basis:100%;padding-left:14.5px}
@@ -374,8 +375,8 @@ nav.footer .back{flex:0 0 96px}
 <template id="vehicleTpl">
   <div class="card" data-vehicle>
     <h3><button type="button" class="vtoggle" data-vtoggle aria-expanded="true"><span class="chev" aria-hidden="true">▾</span> <span data-title>Car</span> <span class="vsum" data-vsum></span></button><span class="hright"><label class="hfin"><input type="checkbox" data-finchk> Financed or leased</label></span></h3>
-    <div data-vbody>
     <div class="finrow" data-fin></div>
+    <div data-vbody>
     <div class="row" style="margin-top:14px">
       <div class="field" style="flex:1.4"><label class="lbl">Plate number</label><input type="text" data-f="plate_number" autocapitalize="characters" autocomplete="off" maxlength="10"><div class="err"></div></div>
       <div class="field"><label class="lbl">State</label><select data-f="plate_state" data-states data-optional></select><div class="err"></div></div>
@@ -660,8 +661,6 @@ function renderFin(){
     const known = LIENHOLDERS.includes(v.lienholder);
     row.innerHTML = `
       <div class="finmore${on ? "" : " hidden"}">
-        <div class="field"><span class="lbl">Loan or lease?</span>
-          <div class="seg"><label><input type="radio" name="fin_own_${i}" data-own="finance"${v.ownership === "finance" ? " checked" : ""}><span>Loan</span></label><label><input type="radio" name="fin_own_${i}" data-own="lease"${v.ownership === "lease" ? " checked" : ""}><span>Lease</span></label></div></div>
         <div class="field"><label class="lbl" for="vehicles_${i}_lienholder">Lienholder (the loan or lease company)</label>
           <select id="vehicles_${i}_lienholder"><option value="">Choose…</option>${LIENHOLDERS.map(n => `<option${n === v.lienholder ? " selected" : ""}>${esc(n)}</option>`).join("")}<option value="__other"${v.lienholder && !known ? " selected" : ""}>Other (type the name)</option></select>
           <input type="text" class="${v.lienholder && !known ? "" : "hidden"}" data-other maxlength="80" placeholder="Company name" value="${v.lienholder && !known ? esc(v.lienholder) : ""}" style="margin-top:8px"><div class="err"></div></div>
@@ -669,9 +668,7 @@ function renderFin(){
     const card = row.closest("[data-vehicle]"), chk = $("[data-finchk]", card);
     chk.checked = on; const sel = $("select", row), other = $("[data-other]", row);
     chk.onchange = () => { v.ownership = chk.checked ? "finance" : "own"; if (!chk.checked) v.lienholder = "";
-      if (chk.checked && v._collapsed) $("[data-vtoggle]", card).click();  // open the car to pick the lienholder
       save(); renderFin(); renderPkgInfo(); };
-    $$("[data-own]", row).forEach(b => b.onchange = () => { v.ownership = b.dataset.own; save(); renderPkgInfo(); });
     sel.onchange = () => { clearErr(sel); if (sel.value === "__other") { v.lienholder = ""; other.classList.remove("hidden"); other.focus(); } else { v.lienholder = sel.value; other.classList.add("hidden"); other.value = ""; } save(); };
     other.oninput = () => { v.lienholder = other.value.trim(); clearErr(other); save(); };
   });
@@ -1081,7 +1078,7 @@ function showErrors(errs){
   for (const [path, msg] of Object.entries(errs)) {
     const el = fieldFor(path); if (!el) continue;
     const f = el.closest(".field"); f.classList.add("invalid"); $(".err", f).textContent = msg;
-    const folded = el.closest("[data-vehicle].collapsed");
+    const folded = el.closest("[data-vbody]") && el.closest("[data-vehicle].collapsed");
     if (folded) $("[data-vtoggle]", folded).click();
     if (!first) first = {el, path};
   }
@@ -1162,7 +1159,7 @@ function renderReview(){
       ["Years licensed", yearsLicensed(d)], ["Accidents, tickets, DUIs (3 yrs)", d.clean_record ? "None" : "Yes"], ["License photo", photos[`license_front_${i}`] ? "Yes" : "No"]]));
   });
   S.vehicles.forEach((v, i) => h += card(`Car ${i + 1}`, "vehicles", dl([["Car", `${v.year} ${v.make} ${v.model}`],
-    ["Plate", v.plate_number ? `${v.plate_number} ${v.plate_state}` : ""], ["VIN", v.vin], ["Loan or lease", v.ownership === "own" ? "No" : `${v.ownership === "lease" ? "Lease" : "Loan"}: ${v.lienholder}`],
+    ["Plate", v.plate_number ? `${v.plate_number} ${v.plate_state}` : ""], ["VIN", v.vin], ["Financed or leased", v.ownership === "own" ? "No" : `Yes, ${v.lienholder}`],
     ["Use", L(v.primary_use)], ["Miles / year", v.annual_miles ? Number(v.annual_miles).toLocaleString() : ""],
     ["Plate photo", photos[`plate_${i}`] ? "Yes" : "No"], ["Anti-theft device or connected car", v.anti_theft === "yes" ? "Yes" : "No"], ["VIN photo", photos[`vin_${i}`] ? "Yes" : "No"]])));
   h += card("Address & contact", "address", dl([["Address", `${a.street}${a.unit ? ", " + a.unit : ""}, ${a.city}, ${a.state} ${a.zip}`],
