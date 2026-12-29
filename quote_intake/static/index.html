@@ -66,6 +66,7 @@ input:focus,select:focus{outline:2px solid var(--blue);outline-offset:-1px;borde
 [data-vehicle].collapsed h3{margin-bottom:0}
 [data-vehicle].collapsed .finmore{margin:10px 0 0}
 .finrow:empty{display:none}
+label.photo.drop{outline:3px dashed var(--blue);outline-offset:2px}
 .vcompact{margin:4px 0 14px;padding:10px 12px;border-radius:10px;background:#f3f5f8;font-size:15px;line-height:1.5}
 .vcompact [data-vline1]{font-weight:600}
 [data-title]{flex-wrap:wrap;display:inline-flex;align-items:baseline;column-gap:10px;row-gap:2px}
@@ -177,6 +178,7 @@ nav.footer .back{flex:0 0 96px}
     <h3>Driver's licenses</h3>
     <p class="hint" style="margin:-4px 0 10px;font-size:14px">Take a photo of the front of each driver's license. We'll fill in the details for you to check.</p>
     <div class="lic-grid" id="licSlots"></div>
+    <div id="licMsgs"></div>
     <button type="button" class="btn btn-add" id="addLicense" style="margin-top:12px">Add more driver's license</button>
     <div class="hint" id="licLimit" style="font-size:13px;margin-top:6px"></div>
     <button type="button" class="btn-link" id="addTyped" style="margin-top:6px;border:0;background:none;font:inherit;font-size:14px;cursor:pointer">No photo? Add a driver by typing</button>
@@ -881,7 +883,37 @@ function addVehicle(){ S.vehicles.push(blankVehicle()); save(); renderList("vehi
 $("#addVehicle").onclick = addVehicle;
 
 // ─── Photos ────────────────────────────────────────────────────────────────
+// Min (2026-12-29) pasted photos on a Mac: let a photo be dropped on a place,
+// or pasted into the place last clicked or pointed at (else the first empty
+// place on this step).
+let lastPlace = null;
+function feedPlace(ph, file){
+  const input = $("input[type=file]", ph); if (!input || !file) return;
+  const dt = new DataTransfer(); dt.items.add(file); input.files = dt.files;
+  input.dispatchEvent(new Event("change"));
+}
+function wirePlace(ph){
+  ph.addEventListener("pointerenter", () => lastPlace = ph);
+  ph.addEventListener("click", () => lastPlace = ph);
+  ph.addEventListener("dragover", e => { e.preventDefault(); ph.classList.add("drop"); });
+  ph.addEventListener("dragleave", () => ph.classList.remove("drop"));
+  ph.addEventListener("drop", e => {
+    e.preventDefault(); ph.classList.remove("drop");
+    const f = [...(e.dataTransfer?.files || [])].find(x => x.type.startsWith("image/")); if (f) feedPlace(ph, f);
+  });
+}
+document.addEventListener("paste", e => {
+  const f = [...(e.clipboardData?.files || [])].find(x => x.type.startsWith("image/"));
+  if (!f) return;
+  const step = $("section.step.active"); if (!step) return;
+  const places = $$("label.photo", step).filter(p => p.offsetParent);
+  const ph = (lastPlace && lastPlace.isConnected && places.includes(lastPlace) && !lastPlace.classList.contains("has-img"))
+    ? lastPlace : places.find(p => !p.classList.contains("has-img"));
+  if (!ph) return;
+  e.preventDefault(); feedPlace(ph, f);
+});
 function setupPhoto(ph, kind, i){
+  wirePlace(ph);
   // (ph is reassigned if the driver list re-renders under it)
   let key = `${ph.dataset.photo}_${i}`; const input = $("input", ph);
   if (photos[key]) showThumb(ph, photos[key], kind, i);
@@ -933,7 +965,7 @@ function removePhoto(kind, i, slot){
     const d = S.drivers[i];
     if (!d) return;
     clearLicenseFill(card, i);
-    $("[data-scanmsg]", card).innerHTML = "";
+    $("[data-scanmsg]", card).innerHTML = ""; mirrorLicMsg(i, "");
     // A driver added by a photo goes away with it, unless details were typed.
     const typed = ["first_name", "last_name", "date_of_birth", "license_number"].some(k => d[k]);
     if (i > 0 && !typed) { removeItem("drivers", i); return; }
@@ -1002,7 +1034,7 @@ async function detectBarcode(file, wanted){
 }
 
 async function scanVin(i, barcode){
-  const card = $(`[data-vehicle][data-index="${i}"]`), msg = $("[data-vinmsg]", vph(i)), v = S.vehicles[i];
+  let card = $(`[data-vehicle][data-index="${i}"]`), msg = $("[data-vinmsg]", vph(i)), v = S.vehicles[i];
   msg.innerHTML = `<div class="notice busy">Reading the VIN…</div>`;
   const fd = new FormData();
   if (barcode) fd.append("barcode", barcode);
@@ -1012,6 +1044,7 @@ async function scanVin(i, barcode){
   try { res = await (await fetch("/api/vin-scan", {method: "POST", body: fd})).json(); }
   catch { if (photoGen[`vin_${i}`] === gen) msg.innerHTML = `<div class="notice warn">Couldn't reach the server. You can type the VIN below.</div>`; return; }
   if (photoGen[`vin_${i}`] !== gen) return;  // photo removed or replaced meanwhile
+  card = $(`[data-vehicle][data-index="${i}"]`); msg = $("[data-vinmsg]", vph(i));  // may have re-rendered
   if (!res.vin) { msg.innerHTML = res.warnings.map(w => `<div class="notice warn">${esc(w)}</div>`).join(""); return; }
   v.vin = res.vin; v._vin_source = res.source; v._vin_filled = res.vin; save(); decodeVin(i);
   const el = $(`[data-f="vin"]`, card); el.value = res.vin; clearErr(el); el.closest(".field").classList.add("prefilled");
@@ -1031,11 +1064,12 @@ function vinOk(v){
   return v[8] === (r === 10 ? "X" : String(r));
 }
 async function decodeVin(i){
-  const v = S.vehicles[i], vin = v.vin, card = $(`[data-vehicle][data-index="${i}"]`);
+  const v = S.vehicles[i], vin = v.vin;
   if (!vinOk(vin) || v._decodedVin === vin) return;
   let res;
   try { res = await (await fetch(`/api/vin-decode/${vin}`)).json(); } catch { return; }
   if (S.vehicles[i] !== v || v.vin !== vin || !res.vehicle) return;  // VIN changed meanwhile, or no answer
+  const card = $(`[data-vehicle][data-index="${i}"]`);  // looked up now: the list may have re-rendered
   v._decodedVin = vin;
   const got = res.vehicle, filled = v._decoded || {}, clash = [];
   v._decoded = {};
@@ -1065,7 +1099,7 @@ function clearDecoded(card, i){
 // Plates have no barcode: the server reads them with the AI photo read when
 // an API key is set up. Otherwise the customer types the plate.
 async function scanPlate(i){
-  const card = $(`[data-vehicle][data-index="${i}"]`), msg = $("[data-platemsg]", vph(i)), v = S.vehicles[i];
+  let card = $(`[data-vehicle][data-index="${i}"]`), msg = $("[data-platemsg]", vph(i)), v = S.vehicles[i];
   const key = `plate_${i}`, gen = photoGen[key];
   msg.innerHTML = `<div class="notice busy">Reading the plate…</div>`;
   const fd = new FormData(); fd.append("photo", photos[key], "plate.jpg");
@@ -1073,6 +1107,7 @@ async function scanPlate(i){
   try { res = await (await fetch("/api/plate-scan", {method: "POST", body: fd})).json(); }
   catch { if (photoGen[key] === gen) msg.innerHTML = `<div class="notice warn">Couldn't reach the server. You can type the plate below.</div>`; return; }
   if (photoGen[key] !== gen) return;  // photo removed or replaced meanwhile
+  card = $(`[data-vehicle][data-index="${i}"]`); msg = $("[data-platemsg]", vph(i));  // may have re-rendered
   if (!res.plate) { msg.innerHTML = res.warnings.map(w => `<div class="notice warn">${esc(w)}</div>`).join(""); return; }
   v._plate_filled = {};
   [["plate_number", res.plate], ["plate_state", res.state]].forEach(([k, val]) => {
@@ -1084,8 +1119,21 @@ async function scanPlate(i){
   save();
   msg.innerHTML = res.warnings.map(w => `<div class="notice ok">${esc(w)}</div>`).join("");
 }
+// Min (2026-12-29) looked under the photos for the result, so each license
+// read message shows there too, not only in the driver's details below.
+function licMsgBox(i){
+  let el = $(`#licMsgs [data-licmsg="${i}"]`);
+  if (!el) { el = document.createElement("div"); el.dataset.licmsg = i; el.style.marginTop = "8px"; $("#licMsgs").append(el); }
+  return el;
+}
+function mirrorLicMsg(i, html){
+  licMsgBox(i).innerHTML = html ? `<div class="lbl" style="font-size:13px;margin-bottom:2px">${esc(licTitle(i))}</div>${html}` : "";
+}
 async function scanLicense(i){
-  const card = $(`[data-driver][data-index="${i}"]`), msg = $("[data-scanmsg]", card);
+  const mk = c => new Proxy($("[data-scanmsg]", c), {
+    set(t, k, v){ t[k] = v; if (k === "innerHTML") mirrorLicMsg(i, v); return true; },
+    get(t, k){ const v = t[k]; return typeof v === "function" ? v.bind(t) : v; }});
+  let card = $(`[data-driver][data-index="${i}"]`), msg = mk(card);
   const d = S.drivers[i], key = `license_front_${i}`, front = photos[key];
   if (!front) return;
   msg.innerHTML = `<div class="notice busy">Reading the license…</div>`;
@@ -1095,6 +1143,7 @@ async function scanLicense(i){
   try { res = await (await fetch("/api/license-scan", {method: "POST", body: fd})).json(); }
   catch { if (photoGen[key] === gen) msg.innerHTML = `<div class="notice warn">Couldn't reach the server. You can type the details below.</div>`; return; }
   if (photoGen[key] !== gen || S.drivers[i] !== d) return;  // photo removed or replaced meanwhile
+  card = $(`[data-driver][data-index="${i}"]`); msg = mk(card);  // may have re-rendered
   if (!res.fields) {
     msg.innerHTML = `<div class="notice warn">We couldn't read this license photo. Please type the details below, or retake the photo.</div>`
       + (res.reason ? `<div class="hint" style="font-size:12px;margin-top:4px">Reason: ${esc(res.reason)}</div>` : ""); return;
