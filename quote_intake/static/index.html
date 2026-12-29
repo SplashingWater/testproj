@@ -64,8 +64,7 @@ input:focus,select:focus{outline:2px solid var(--blue);outline-offset:-1px;borde
 [data-vehicle].collapsed .chev{transform:rotate(-90deg)}
 [data-vehicle].collapsed [data-vbody]{display:none}
 [data-vehicle].collapsed h3{margin-bottom:0}
-.finrow{border-top:1px solid var(--border);padding:10px 0}
-.finrow:first-child{border-top:0}
+.finrow{margin:2px 0 14px}
 .finrow .chk{display:flex;gap:10px;align-items:center;font-weight:600;cursor:pointer}
 .finrow .chk input{width:22px;height:22px}
 .finrow .finmore{margin:10px 0 0 32px}
@@ -212,12 +211,6 @@ nav.footer .back{flex:0 0 96px}
     <div class="addcar-row"><button type="button" class="btn btn-addcar" id="addVehicle">+ Add another car</button></div>
   </div>
   <div id="vehicles"></div>
-  <!-- Min (2026-12-28): which cars have a loan or lease, and the lienholder. -->
-  <div class="card" id="finCard" style="margin-top:14px">
-    <h3>Financed or leased cars</h3>
-    <p class="hint" style="margin:-4px 0 8px;font-size:14px">Check each car that has a loan or lease. Leave the rest unchecked.</p>
-    <div id="finList"></div>
-  </div>
 </section>
 
 <!-- 3. Address + contact -->
@@ -392,6 +385,7 @@ nav.footer .back{flex:0 0 96px}
       <div class="field"><label class="lbl">Make</label><input type="text" data-f="make" list="makes" autocomplete="off"><div class="err"></div></div>
     </div>
     <div class="field"><label class="lbl">Model</label><input type="text" data-f="model" autocomplete="off"><div class="err"></div></div>
+    <div class="finrow" data-fin></div>
     <div class="field"><label class="lbl">How long have you had this car?</label>
       <select data-f="tenure"><option value="">Choose…</option><option value="lt_1_month">Less than 1 month</option>
         <option value="1_5_months">1-5 months</option><option value="6_12_months">6-12 months</option>
@@ -462,7 +456,6 @@ const save = () => {
   sessionStorage.setItem("quoteIntake", JSON.stringify(S));
   // Keep a folded car's year/make/model summary current (photos can fill it).
   document.querySelectorAll("[data-vehicle]").forEach(c => { const v = S.vehicles[c.dataset.index]; if (v) carSummary(c, v); });
-  document.querySelectorAll("[data-finname]").forEach(el => { const v = S.vehicles[el.dataset.finname]; if (v) { const n = [v.year, v.make, v.model].filter(Boolean).join(" "); el.textContent = n ? "· " + n : ""; } });
 };
 
 const get = (path) => path.split(".").reduce((o, k) => o == null ? o : o[k], S);
@@ -656,14 +649,14 @@ const LIENHOLDERS = [
   "Wescom Financial", "Western Funding", "Westlake Financial", "Wilshire Consumer Credit",
   "World Omni Financial", "Arvest Bank", "First Investors Financial Services", "Lendbuzz",
 ];
+// Min (2026-12-28): inside each car, after year/make/model, a "Financed or
+// leased" checkbox opens the loan/lease choice and the lienholder.
 function renderFin(){
-  const box = $("#finList"); box.innerHTML = "";
   S.vehicles.forEach((v, i) => {
+    const row = $(`[data-vehicle][data-index="${i}"] [data-fin]`); if (!row) return;
     const on = v.ownership === "finance" || v.ownership === "lease";
-    const name = [v.year, v.make, v.model].filter(Boolean).join(" ");
     const known = LIENHOLDERS.includes(v.lienholder);
-    const row = document.createElement("div"); row.className = "finrow";
-    row.innerHTML = `<label class="chk"><input type="checkbox" ${on ? "checked" : ""}> Car ${i + 1} <span style="font-weight:400" data-finname="${i}">${name ? "· " + esc(name) : ""}</span></label>
+    row.innerHTML = `<label class="chk"><input type="checkbox" ${on ? "checked" : ""}> Financed or leased</label>
       <div class="finmore${on ? "" : " hidden"}">
         <div class="field"><span class="lbl">Loan or lease?</span>
           <div class="seg"><label><input type="radio" name="fin_own_${i}" data-own="finance"${v.ownership === "finance" ? " checked" : ""}><span>Loan</span></label><label><input type="radio" name="fin_own_${i}" data-own="lease"${v.ownership === "lease" ? " checked" : ""}><span>Lease</span></label></div></div>
@@ -676,7 +669,6 @@ function renderFin(){
     $$("[data-own]", row).forEach(b => b.onchange = () => { v.ownership = b.dataset.own; save(); renderPkgInfo(); });
     sel.onchange = () => { clearErr(sel); if (sel.value === "__other") { v.lienholder = ""; other.classList.remove("hidden"); other.focus(); } else { v.lienholder = sel.value; other.classList.add("hidden"); other.value = ""; } save(); };
     other.oninput = () => { v.lienholder = other.value.trim(); clearErr(other); save(); };
-    box.append(row);
   });
 }
 function renderVehPhotos(){

@@ -57,8 +57,8 @@ Tests: `python3 -m unittest tests.test_quote_intake`
    sent); a mismatch with what the customer typed is flagged, not overwritten.
    A "Where do I find the VIN?" guide shows the door-frame sticker and the
    windshield corner, with photo tips.
-   Below the cars, "Financed or leased cars" (Min, 2026-12-28) lists each
-   car with a checkbox. A checked car picks Loan or Lease and a lienholder
+   In each car, after year, make and model, a "Financed or leased" checkbox
+   (Min, 2026-12-28). A checked car picks Loan or Lease and a lienholder
    from a list of 100 large U.S. auto lenders (or types another name).
    Unchecked cars are sent as owned.
    Weather, theft and glass claims are not asked (Min, 2026-12-28); the
