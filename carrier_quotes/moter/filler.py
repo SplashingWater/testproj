@@ -46,8 +46,10 @@ def check_url(url, live):
 
 
 def check_seen(record):
-    """A live run only uses pages someone has seen on the real site."""
+    """A live run needs the customer's consent, and only uses pages someone has seen."""
     unseen = []
+    if record["contact"].get("moter_contact_consent") is not True:
+        unseen.append("The customer hasn't agreed that MOTER may call or text them")
     if len(record["drivers"]) > 1:
         unseen.append("MOTER's page for a second driver hasn't been checked yet")
     if len(record["vehicles"]) > 1:
@@ -166,8 +168,8 @@ def _basic(p, basic, live):
         elif value:
             p.text(label, value)
     if live:
-        print("Basic Info is filled in. Check it in the window. If the customer agrees that MOTER "
-              "may call or text them, click Continue there.", flush=True)
+        print("Basic Info is filled in. Check it in the window, then click Continue there. That "
+              "agrees to calls and texts from MOTER, as the customer did in the form.", flush=True)
         p.at("Add your first vehicle", "Basic Info, waiting for someone to click Continue",
              timeout=PERSON_TIMEOUT_MS)
     else:

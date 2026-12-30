@@ -22,6 +22,7 @@ def record(**over):
     raw["drivers"][0].update(first_name="Bobby", last_name="Dots", gender="male")
     if "vehicles" not in over:
         raw["vehicles"][0].update(year="2003", make="Honda", model="Accord", tenure="5_plus_years")
+    raw["contact"] = dict(raw["contact"], moter_contact_consent=True)
     return schema.normalize(raw, today=TODAY)
 
 
@@ -79,6 +80,14 @@ class SafetyTests(unittest.TestCase):
         for rec in (record(vehicles=two_cars), record(other_claims=claim),
                     record(drivers=[main, spouse()])):
             with self.assertRaises(NeedsReview):
+                filler.run(rec, filler.LIVE_URL, live=True)
+
+    def test_live_run_needs_consent_to_calls_and_texts(self):
+        said_no, before_the_question = record(), record()
+        said_no["contact"]["moter_contact_consent"] = False
+        del before_the_question["contact"]["moter_contact_consent"]
+        for rec in (said_no, before_the_question):
+            with self.assertRaisesRegex(NeedsReview, "call or text"):
                 filler.run(rec, filler.LIVE_URL, live=True)
 
     def test_sample_prices_cannot_be_saved_as_real(self):
