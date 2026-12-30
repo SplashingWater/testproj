@@ -30,7 +30,8 @@ CARRIER = "MOTER"
 def bobby_dots():
     return normalize({
         "family_household": True, "consent": True,
-        "contact": {"email": "bobby.dots@example.com", "phone": "8055550100"},
+        "contact": {"email": "bobby.dots@example.com", "phone": "8055550100",
+                    "moter_contact_consent": True},
         "address": {"street": "123 Main St", "city": "Westlake Village", "state": "CA",
                     "zip": "91361", "own_or_rent": "own"},
         "drivers": [{"first_name": "Bobby", "last_name": "Dots", "date_of_birth": "1987-12-13",

@@ -24,7 +24,8 @@ customer's request.
 
 Start with `--live-test`. A window opens and fills in Basic Info.
 **Someone at the computer then clicks Continue**, because that click agrees to
-calls and texts from MOTER; only do it if the customer has agreed to that. The
+calls and texts from MOTER. A request is refused unless the customer answered
+Yes to that question in the form. The
 rest runs by itself and stops at the Quote page. The prices go on the
 customer's results page. Each run starts a new quote at MOTER.
 
@@ -54,5 +55,4 @@ It never enters a Social Security number and never goes past the Quote page.
 
 1. Check everything in `plan.UNVERIFIED` against the real pages, then loosen
    `filler.check_seen`.
-2. Ask customers in the form whether MOTER may call or text them.
-3. Move to MOTER's partner site once the agency has a sign-in.
+2. Move to MOTER's partner site once the agency has a sign-in.
