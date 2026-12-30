@@ -680,7 +680,7 @@ function updateCompact(card, v){
 // Min (2026-12-29): no marital status box until a license photo is in (or a
 // driver's name has been typed).
 function toggleHousehold(){
-  const any = Object.keys(photos).some(k => k.startsWith("license_front_")) || S.drivers.some(d => d.first_name || d.last_name);
+  const any = Object.keys(photos).some(k => k.startsWith("license_front_")) || S.drivers.some(d => d.first_name || d.last_name || d._typed);
   $("#householdCard")?.classList.toggle("hidden", !any);
 }
 function driverTitle(card, d){
@@ -701,6 +701,9 @@ function driverTitle(card, d){
   if (dob) parts.push(`DOB: ${dob}`);
   if (d.license_number) parts.push(`License: ${esc(d.license_state || "")} ${esc(d.license_number)}`);
   $("[data-dsub]", card).innerHTML = parts.join(";&nbsp; ");
+  // Min (2026-12-29): a driver's card stays hidden until their license photo
+  // is in (or they chose to type, or a name was typed).
+  card.classList.toggle("hidden", !hasPhoto && !d.first_name && !d.last_name && !d._typed);
 }
 function carSummary(card, v){
   const t = [v.year, v.make, v.model].filter(Boolean).join(" ");
@@ -914,7 +917,12 @@ $("#addLicense").onclick = () => {
 };
 $("#addTyped").onclick = () => {
   if (S.drivers.length >= MAX) { $("#licLimit").textContent = `You can add up to ${MAX} drivers here. For more, please call us at (800) 888-8424.`; return; }
-  S.drivers.push({...newDriver(), _collapsed: false}); /* typed, so open */ save(); renderList("drivers"); autoMarital(); $$("[data-driver]").at(-1).scrollIntoView({behavior:"smooth"});
+  // Use the first driver not shown yet (usually the primary named insured).
+  let i = S.drivers.findIndex((d, j) => !photos[`license_front_${j}`] && !d.first_name && !d.last_name && !d._typed);
+  if (i < 0) { S.drivers.push(newDriver()); i = S.drivers.length - 1; }
+  Object.assign(S.drivers[i], {_collapsed: false, _typed: true}); /* typed, so open */
+  save(); renderList("drivers"); autoMarital(); toggleHousehold();
+  $(`[data-driver][data-index="${i}"]`).scrollIntoView({behavior:"smooth"});
 };
 $("#addCarTyped").onclick = () => {
   let i = S.vehicles.findIndex((v, j) => carEmpty(j) && !v._typed);
@@ -977,7 +985,7 @@ function setupPhoto(ph, kind, i){
     ph.removeAttribute("aria-busy");
     if (photoGen[key] !== gen) return;  // removed or replaced meanwhile
     if (kind === "drivers") ph = $(`[data-lic="${i}"]`) || ph;
-    photos[key] = blob; showThumb(ph, blob, kind, i); if (kind === "vehicles") save(); else toggleHousehold();  // shows the car's details / marital status
+    photos[key] = blob; showThumb(ph, blob, kind, i); if (kind === "vehicles") save(); else { toggleHousehold(); const dc = $(`[data-driver][data-index="${i}"]`); if (dc && S.drivers[i]) driverTitle(dc, S.drivers[i]); }  // shows the car's details / marital status
     if (kind === "drivers") scanLicense(i);
     if (ph.dataset.photo === "vin") scanVin(i, barcode);
     if (ph.dataset.photo === "plate") scanPlate(i);
@@ -1227,8 +1235,8 @@ function showErrors(errs){
     const el = fieldFor(path); if (!el) continue;
     const f = el.closest(".field"); f.classList.add("invalid"); $(".err", f).textContent = msg;
     if (el.closest("#householdCard.hidden")) $("#householdCard").classList.remove("hidden");
-    const hid = el.closest("[data-vehicle].hidden");
-    if (hid) { S.vehicles[hid.dataset.index]._typed = true; hid.classList.remove("hidden"); save(); }
+    const hid = el.closest("[data-vehicle].hidden, [data-driver].hidden");
+    if (hid) { (hid.matches("[data-driver]") ? S.drivers : S.vehicles)[hid.dataset.index]._typed = true; hid.classList.remove("hidden"); save(); }
     const folded = el.closest("[data-vbody]") && el.closest("[data-vehicle].collapsed, [data-driver].collapsed");
     if (folded) $("[data-vtoggle]", folded).click();
     if (!first) first = {el, path};
