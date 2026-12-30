@@ -1,4 +1,7 @@
+import contextlib
 import importlib.util
+import io
+import os
 import tempfile
 import unittest
 from datetime import date
@@ -84,6 +87,18 @@ class SafetyTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             command.save(None, "qr_x", command.CARRIER, sample)
 
+    def test_list_says_which_requests_can_run(self):
+        main = dict(valid()["drivers"][0], marital_status="married")
+        with tempfile.TemporaryDirectory() as folder:
+            store = command.QuoteStore(folder)
+            ready = store.create(command.bobby_dots(), {})["id"]
+            store.create(record(drivers=[main, spouse()]), {})
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                command.show_requests(store)
+        self.assertIn(f"{ready}  Bobby Dots, 2003 Honda Accord\n    Ready", out.getvalue())
+        self.assertIn("Can't be run yet: MOTER's page for a second driver", out.getvalue())
+
     def test_price_must_be_clear(self):
         self.assertEqual(str(filler.parse_price("Total 6-month Premium\n$1,668.88\nFee $52.00")[0]), "1668.88")
         for text in ("Total 6-month Premium\nPrice unavailable", "Total 6-month Premium\n$0.00", "$500.00",
@@ -144,6 +159,28 @@ class PracticeRunTests(unittest.TestCase):
             self.assertEqual(waits, [0])  # still on Basic Info when the person clicks
             quote = store.get(request_id)["quotes"][0]
             self.assertEqual((quote["carrier"], quote["prices"]["standard"]), ("MOTER", 1503.75))
+
+    def test_live_run_keeps_a_picture_when_it_stops(self):
+        real = filler._Page.at
+
+        def person(page, heading, where=None, timeout=None):
+            if where and "waiting for someone" in where:
+                page.click("Continue")
+            real(page, heading, where, timeout)
+
+        wrong_car = record()
+        wrong_car["vehicles"][0]["make"] = "Toyota"
+        from playwright.sync_api import BrowserType
+        hidden = BrowserType.launch
+        with tempfile.TemporaryDirectory() as folder, practice_site.serve() as url, \
+                mock.patch.object(filler, "LIVE_URL", url), \
+                mock.patch.object(filler, "PROBLEM_DIR", folder), \
+                mock.patch.object(filler._Page, "at", person), \
+                mock.patch("playwright.sync_api.BrowserType.launch",
+                           lambda self, headless: hidden(self, headless=True)):
+            with self.assertRaisesRegex(filler.StepFailed, "VIN belongs to.*picture of the page"):
+                filler.run(wrong_car, url, live=True)
+            self.assertEqual(len(os.listdir(folder)), 1)
 
     def test_family_two_cars_and_theft_claim(self):
         cars = [dict(valid()["vehicles"][0], year="2003", make="Honda", model="Accord"),

@@ -1,9 +1,12 @@
 """Price a quote request at three coverage levels on MOTER.
 
     python3 -m carrier_quotes.moter                       practice run
-    python3 -m carrier_quotes.moter --live REQUEST_ID     MOTER's customer site
+    python3 -m carrier_quotes.moter --live-test           MOTER's site, invented customer
+    python3 -m carrier_quotes.moter --list                saved requests and their IDs
+    python3 -m carrier_quotes.moter --live REQUEST_ID     MOTER's site, that customer
 
-A practice run uses an invented customer, Bobby Dots, and keeps its sample
+MOTER agreed to invented test customers on its site, so --live-test enters
+Bobby Dots there. A practice run uses an invented customer, Bobby Dots, and keeps its sample
 prices in a separate folder. A live run takes one saved request and puts the
 real prices on that customer's results page. The two never mix: a sample price
 can't land on a customer's page.
@@ -17,7 +20,7 @@ from quote_intake.schema import california_today, normalize
 from quote_intake.storage import QuoteStore
 
 from . import filler, practice_site
-from .plan import NeedsReview
+from .plan import NeedsReview, build
 
 PRACTICE_DIR = os.path.expanduser("~/.quote_intake/practice")
 SAMPLE_CARRIER = "SAMPLE - NOT A REAL PRICE"
@@ -61,6 +64,24 @@ def live(data_dir, request_id):
     return store
 
 
+def show_requests(store):
+    """Print each saved request, newest first, and whether a live run can take it."""
+    rows = store.list()
+    if not rows:
+        print("There are no saved requests yet.")
+    for row in rows:
+        record = store.get(row["id"])
+        main_driver = record["drivers"][0]
+        cars = ", ".join(f"{v['year']} {v['make']} {v['model']}" for v in record["vehicles"])
+        print(f"{row['id']}  {main_driver['first_name']} {main_driver['last_name']}, {cars}")
+        try:
+            filler.check_seen(record)
+            build(record)
+            print("    Ready for a live run")
+        except NeedsReview as e:
+            print(f"    Can't be run yet: {e}")
+
+
 def save(store, request_id, carrier, results):
     quoted = {k: r for k, r in results.items() if r["status"] == "quoted"}
     if any(r["sample"] != (carrier == SAMPLE_CARRIER) for r in quoted.values()):
@@ -75,14 +96,21 @@ def save(store, request_id, carrier, results):
 
 def main():
     ap = argparse.ArgumentParser(description="Price a request at three levels on MOTER")
-    ap.add_argument("--live", metavar="REQUEST_ID", help="price this saved request on MOTER's site")
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--live", metavar="REQUEST_ID", help="price this saved request on MOTER's site")
+    mode.add_argument("--live-test", action="store_true",
+                      help="price Bobby Dots, an invented customer, on MOTER's site")
+    mode.add_argument("--list", action="store_true", help="show saved requests and their IDs")
     ap.add_argument("--data-dir", help="where requests are saved")
     ap.add_argument("--show", action="store_true", help="practice run: open a window and watch")
     args = ap.parse_args()
-    data_dir = args.data_dir or (None if args.live else PRACTICE_DIR)
+    data_dir = args.data_dir or (None if args.live or args.live_test or args.list else PRACTICE_DIR)
+    if args.list:
+        return show_requests(QuoteStore(data_dir))
     try:
-        if args.live:
-            request_id, carrier = args.live, CARRIER
+        if args.live or args.live_test:
+            request_id = args.live or QuoteStore(data_dir).create(bobby_dots(), {})["id"]
+            carrier = CARRIER
             store = live(data_dir, request_id)
         else:
             carrier = SAMPLE_CARRIER

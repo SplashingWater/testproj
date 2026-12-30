@@ -18,9 +18,11 @@ customer's request.
 
 ## Live run
 
-    python3 -m carrier_quotes.moter --live REQUEST_ID
+    python3 -m carrier_quotes.moter --live-test          # Bobby Dots, invented
+    python3 -m carrier_quotes.moter --list               # saved requests and IDs
+    python3 -m carrier_quotes.moter --live REQUEST_ID    # a real request
 
-The request ID is on the agency page. A window opens and fills in Basic Info.
+Start with `--live-test`. A window opens and fills in Basic Info.
 **Someone at the computer then clicks Continue**, because that click agrees to
 calls and texts from MOTER; only do it if the customer has agreed to that. The
 rest runs by itself and stops at the Quote page. The prices go on the
@@ -28,6 +30,9 @@ customer's results page. Each run starts a new quote at MOTER.
 
 For now a live run takes one driver, one car and no claims, because the other
 pages haven't been checked on the real site.
+
+If a live run stops, it prints why and saves a picture of the page in
+`~/.quote_intake/moter-problems`. The picture can show a customer's details.
 
 Tests: `python3 -m unittest tests.test_moter_quotes`
 

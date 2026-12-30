@@ -10,12 +10,17 @@ A live run opens a window and leaves one click, Continue on Basic Info, to a
 person, because that click agrees to calls and texts from MOTER.
 """
 
+import os
 import re
+from datetime import datetime
 from decimal import Decimal
 from urllib.parse import urlparse
 
 from .plan import NeedsReview, build
 
+# Pictures of the page where a live run stopped. They can show a customer's
+# details, so they stay in the user's home folder.
+PROBLEM_DIR = os.path.expanduser("~/.quote_intake/moter-problems")
 LOCAL_HOSTS = {"127.0.0.1", "localhost"}
 LIVE_URL = "https://quote.moterinsurance.com/"
 STEP_TIMEOUT_MS = 15_000
@@ -70,6 +75,18 @@ def parse_quote_number(text):
     if len(found) != 1:
         raise StepFailed("Could not read one clear quote number on the page")
     return found.pop()
+
+
+def _save_picture(page):
+    """Keep a picture of the page a live run stopped on. Return its path, or None."""
+    try:
+        os.makedirs(PROBLEM_DIR, mode=0o700, exist_ok=True)
+        path = os.path.join(PROBLEM_DIR, f"{datetime.now():%Y-%m-%d-%H%M%S}.png")
+        page.screenshot(path=path, full_page=True)
+        os.chmod(path, 0o600)
+        return path
+    except Exception:
+        return None  # The window may already be closed; the reason still gets reported.
 
 
 class _Page:
@@ -281,11 +298,19 @@ def run(record, url, headless=True, live=False):
     if live:
         check_seen(record)
     plan = build(record)
-    from playwright.sync_api import Error as PlaywrightError, sync_playwright
+    try:
+        from playwright.sync_api import Error as PlaywrightError, sync_playwright
+    except ImportError as e:
+        raise StepFailed("The playwright package isn't installed. Run: "
+                         "python -m pip install playwright") from e
 
     results = {k: {"status": "not_available", "reason": why} for k, why in plan["skipped"].items()}
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(headless=headless and not live)
+        try:
+            browser = pw.chromium.launch(headless=headless and not live)
+        except PlaywrightError as e:
+            raise StepFailed("The browser window couldn't open. Try: "
+                             "python -m playwright install chromium") from e
         try:
             page = browser.new_page()
             page.set_default_timeout(STEP_TIMEOUT_MS)
@@ -305,9 +330,12 @@ def run(record, url, headless=True, live=False):
                         p.click("Back")
                     results[package] = {"status": "quoted", "sample": not live,
                                         **_price_option(p, answers, len(plan["vehicles"]))}
-            except PlaywrightError as e:
-                raise StepFailed(f"{p.where}: the page didn't respond as expected "
-                                 f"({type(e).__name__})") from e
+            except (PlaywrightError, StepFailed) as e:
+                why = str(e) if isinstance(e, StepFailed) else (
+                    f"{p.where}: the page didn't respond as expected ({type(e).__name__})")
+                picture = _save_picture(page) if live else None
+                raise StepFailed(why + (f". A picture of the page is in {picture}"
+                                        if picture else "")) from e
         finally:
             browser.close()
     return results
