@@ -268,10 +268,9 @@ nav.footer .back{flex:0 0 96px}
     <div class="field">
       <div class="seg" data-radio="prior_insurance.currently_insured" data-opts="yes:Yes|no:No"></div><div class="err"></div></div>
     <div id="priorYes" class="hidden">
-      <div class="field"><label class="lbl" for="p_carrier">Current company</label>
-        <input type="text" id="p_carrier" name="prior_insurance.carrier" list="carriers"><div class="err"></div>
-        <datalist id="carriers"><option>State Farm<option>GEICO<option>Progressive<option>Allstate<option>USAA
-          <option>Liberty Mutual<option>Farmers<option>Nationwide<option>Travelers<option>American Family</datalist></div>
+      <div class="field"><label class="lbl" for="p_carrier_sel">Current company</label>
+        <select id="p_carrier_sel"></select>
+        <input type="text" id="p_carrier" name="prior_insurance.carrier" class="hidden" maxlength="80" placeholder="Company name" style="margin-top:8px"><div class="err"></div></div>
       <div class="field"><label class="lbl" for="p_years">Years with them</label>
         <input type="number" id="p_years" name="prior_insurance.years_with_carrier" inputmode="numeric" min="0" max="60"><div class="err"></div></div>
       <div class="field"><label class="lbl" for="p_bi">Your current liability limits <span class="hint">(on your ID card or policy)</span></label>
@@ -495,6 +494,28 @@ $$("[data-radio]").forEach(box => {
     return `<label><input type="radio" name="${name}" value="${v}"><span>${t}</span></label>`; }).join("");
 });
 
+// Min (2026-12-29): current company is a dropdown of 25 large California auto
+// insurers, by brand customers know, plus "Other". Ranked from the California
+// Department of Insurance 2024 premium data (largest groups) and smaller
+// California auto carriers after that; shown in A-Z order so it's easy to find.
+const CA_CARRIERS = ["AAA (Auto Club of Southern California)", "AAA (CSAA, Northern California)", "Allstate",
+  "American Family / CONNECT", "Amica", "Bristol West", "California Casualty", "Chubb", "CSE Insurance",
+  "Dairyland", "Farmers", "Freeway Insurance", "GEICO", "Infinity / Kemper", "Liberty Mutual", "MAPFRE",
+  "Mercury", "National General", "Nationwide", "Progressive", "State Farm", "The Hartford", "Travelers",
+  "USAA", "W Insurance (Wawanesa)"];
+function syncCarrier(){
+  const sel = $("#p_carrier_sel"), inp = $("#p_carrier"), v = S.prior_insurance.carrier || "";
+  if (!sel.options.length) sel.innerHTML = `<option value="">Choose…</option>${CA_CARRIERS.map(n => `<option>${esc(n)}</option>`).join("")}<option value="__other">Other (type the name)</option>`;
+  const other = sel.value === "__other" || (v && !CA_CARRIERS.includes(v));
+  sel.value = other ? "__other" : v;
+  inp.classList.toggle("hidden", !other);
+}
+$("#p_carrier_sel").addEventListener("change", e => {
+  const inp = $("#p_carrier"), v = e.target.value;
+  inp.value = v === "__other" ? (CA_CARRIERS.includes(S.prior_insurance.carrier) ? "" : S.prior_insurance.carrier || "") : v;
+  inp.dispatchEvent(new Event("input", {bubbles: true}));
+  syncCarrier(); if (v === "__other") inp.focus();
+});
 function bindStatic(){
   $$("#form [name]").forEach(el => {
     const path = el.name; let v = get(path);
@@ -504,7 +525,7 @@ function bindStatic(){
     } else if (el.type === "checkbox") el.checked = !!v;
     else el.value = v ?? "";
   });
-  togglePrior(); toggleGarage(); renderPkgInfo();
+  togglePrior(); toggleGarage(); renderPkgInfo(); syncCarrier();
 }
 const BOOL_RADIOS = ["prior_insurance.currently_insured", "address.garaging_same_as_license", "screen.incidents", "screen.license_valid", "screen.sr22", "screen.confirm", "other_claims.any", "screen.family"];
 // Agency rule: garaging defaults to the main driver's license address and
