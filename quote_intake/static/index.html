@@ -479,6 +479,7 @@ const save = () => {
   // Keep a folded car's year/make/model summary current (photos can fill it).
   document.querySelectorAll("[data-vehicle]").forEach(c => { const v = S.vehicles[c.dataset.index]; if (v) { carSummary(c, v); updateCompact(c, v); } });
   document.querySelectorAll("[data-driver]").forEach(c => { const d = S.drivers[c.dataset.index]; if (d) driverTitle(c, d); });
+  toggleHousehold();
 };
 
 const get = (path) => path.split(".").reduce((o, k) => o == null ? o : o[k], S);
@@ -676,6 +677,12 @@ function updateCompact(card, v){
 }
 // Min (2026-12-29): "Primary Named Insured: First Last" instead of
 // "You (main driver)"; other drivers show "Driver 2: First Last".
+// Min (2026-12-29): no marital status box until a license photo is in (or a
+// driver's name has been typed).
+function toggleHousehold(){
+  const any = Object.keys(photos).some(k => k.startsWith("license_front_")) || S.drivers.some(d => d.first_name || d.last_name);
+  $("#householdCard")?.classList.toggle("hidden", !any);
+}
 function driverTitle(card, d){
   const i = +card.dataset.index, name = [d.first_name, d.last_name].filter(Boolean).join(" ");
   $("[data-title]", card).textContent = (i === 0 ? "Primary Named Insured" : `Driver ${i + 1}`) + (name ? `: ${name}` : "");
@@ -970,7 +977,7 @@ function setupPhoto(ph, kind, i){
     ph.removeAttribute("aria-busy");
     if (photoGen[key] !== gen) return;  // removed or replaced meanwhile
     if (kind === "drivers") ph = $(`[data-lic="${i}"]`) || ph;
-    photos[key] = blob; showThumb(ph, blob, kind, i); if (kind === "vehicles") save();  // shows the car's details
+    photos[key] = blob; showThumb(ph, blob, kind, i); if (kind === "vehicles") save(); else toggleHousehold();  // shows the car's details / marital status
     if (kind === "drivers") scanLicense(i);
     if (ph.dataset.photo === "vin") scanVin(i, barcode);
     if (ph.dataset.photo === "plate") scanPlate(i);
@@ -1219,6 +1226,7 @@ function showErrors(errs){
   for (const [path, msg] of Object.entries(errs)) {
     const el = fieldFor(path); if (!el) continue;
     const f = el.closest(".field"); f.classList.add("invalid"); $(".err", f).textContent = msg;
+    if (el.closest("#householdCard.hidden")) $("#householdCard").classList.remove("hidden");
     const hid = el.closest("[data-vehicle].hidden");
     if (hid) { S.vehicles[hid.dataset.index]._typed = true; hid.classList.remove("hidden"); save(); }
     const folded = el.closest("[data-vbody]") && el.closest("[data-vehicle].collapsed, [data-driver].collapsed");
@@ -1384,7 +1392,7 @@ async function submit(){
 // ─── Start ─────────────────────────────────────────────────────────────────
 $("#cv_eff").min = iso(new Date());
 const maxEff = new Date(); maxEff.setDate(maxEff.getDate() + 60); $("#cv_eff").max = iso(maxEff);
-renderList("drivers"); renderList("vehicles"); bindStatic(); autoMarital(); updateSpouseHint();
+renderList("drivers"); renderList("vehicles"); bindStatic(); autoMarital(); updateSpouseHint(); toggleHousehold();
 go(S.step === STEPS.indexOf("done") ? 0 : S.step);
 </script>
 </body>
