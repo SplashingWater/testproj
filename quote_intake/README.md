@@ -68,8 +68,8 @@ Tests: `python3 -m unittest tests.test_quote_intake`
    "1. 2023 Tesla Model 3  5YJ3E1EA0PF573272  CA-9GOY821". Values read from
    the photos or the VIN lookup can't be edited; removing the photo clears
    them and shows the boxes again. Anything not read stays a box to type in.
-   Under each car's title, separate "Financed" and "Leased" checkboxes
-   (Min, 2026-12-29; only one can be ticked). Either opens one lienholder
+   Under each car's title, "Owned" (ticked to start), "Financed" and
+   "Leased" checkboxes (Min, 2026-12-29; only one can be ticked). Either opens one lienholder
    box that stays visible when the car is folded. The lienholder comes
    from a list of 100 large U.S. auto lenders (or the customer types one).
    Unchecked cars are sent as owned.

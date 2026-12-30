@@ -386,7 +386,7 @@ nav.footer .back{flex:0 0 96px}
 </template>
 <template id="vehicleTpl">
   <div class="card" data-vehicle>
-    <h3><button type="button" class="vtoggle" data-vtoggle aria-expanded="true"><span class="chev" aria-hidden="true">▾</span> <span data-title>Car</span> <span class="vsum" data-vsum></span></button><span class="hright"><label class="hfin"><input type="checkbox" data-finchk="finance"> Financed</label><label class="hfin"><input type="checkbox" data-finchk="lease"> Leased</label></span></h3>
+    <h3><button type="button" class="vtoggle" data-vtoggle aria-expanded="true"><span class="chev" aria-hidden="true">▾</span> <span data-title>Car</span> <span class="vsum" data-vsum></span></button><span class="hright"><label class="hfin"><input type="checkbox" data-finchk="own"> Owned</label><label class="hfin"><input type="checkbox" data-finchk="finance"> Financed</label><label class="hfin"><input type="checkbox" data-finchk="lease"> Leased</label></span></h3>
     <div class="finrow" data-fin></div>
     <div data-vbody>
     <div class="vcompact hidden" data-vcompact><div data-vline1></div><div data-vline2></div></div>
@@ -756,7 +756,8 @@ function renderFin(){
     const card = row.closest("[data-vehicle]");
     $$("[data-finchk]", card).forEach(chk => {
       chk.checked = v.ownership === chk.dataset.finchk;
-      chk.onchange = () => { v.ownership = chk.checked ? chk.dataset.finchk : "own"; if (!chk.checked) v.lienholder = "";
+      // Min (2026-12-29): Owned (ticked by default), Financed, Leased; one at a time.
+      chk.onchange = () => { v.ownership = chk.checked ? chk.dataset.finchk : "own"; if (v.ownership === "own") v.lienholder = "";
         save(); renderFin(); renderPkgInfo(); };
     });
     const sel = $("select", row), other = $("[data-other]", row);
