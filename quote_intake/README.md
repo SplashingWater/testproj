@@ -82,6 +82,12 @@ Tests: `python3 -m unittest tests.test_quote_intake`
 5. **Coverage**: CA minimum (30/60/15), Standard, Premium, or custom.
 6. **Review & consent**, then submit.
 
+Under the phone number, the customer answers Yes or No to whether MOTER may
+call or text them (Min, 2026-12-29; nothing preselected). No doesn't stop the
+form; it tells them to call us. Saved as `contact.moter_contact_consent` with
+the time it was answered and the exact wording shown. Older requests without
+it count as not agreed.
+
 ## California rules built in
 
 - Garaging address must be in CA (CA ZIP check). `schema.SUPPORTED_STATES`.

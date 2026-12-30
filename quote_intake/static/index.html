@@ -257,6 +257,13 @@ nav.footer .back{flex:0 0 96px}
       <input type="email" id="c_email" name="contact.email" autocomplete="email" inputmode="email"><div class="err"></div></div>
     <div class="field"><label class="lbl" for="c_phone">Mobile phone</label>
       <input type="tel" id="c_phone" name="contact.phone" autocomplete="tel" inputmode="tel"><div class="err"></div></div>
+    <!-- Min (2026-12-29): ask whether MOTER may call or text. Nothing is
+         preselected, and No doesn't stop the form. Keep this wording the same
+         as MOTER_CONTACT_CONSENT_TEXT in schema.py. -->
+    <div class="field" id="moterConsentField"><label class="lbl" id="moterConsentText">May MOTER Insurance call or text you at this number about offers related to this quote? They may use automatic dialing or a prerecorded or artificial voice, and calls may be recorded. You don't have to agree to buy insurance. Reply STOP to opt out. Message and data rates may apply.</label>
+      <div class="seg" data-radio="contact.moter_contact_consent" data-opts="yes:Yes|no:No"></div>
+      <div class="hint hidden" id="moterConsentNo" style="font-size:13px;margin-top:4px">That's fine. We can't get MOTER's price online without it, so please call us at (800) 888-8424 and we'll quote you. You can also call MOTER at (866) 215-0455.</div>
+      <div class="err"></div></div>
   </div>
 </section>
 
@@ -445,7 +452,7 @@ function iso(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0
 let S = JSON.parse(sessionStorage.getItem("quoteIntake") || "null") || {
   step: 0, drivers: [blankDriver()], vehicles: [blankVehicle()],
   address: {street:"",unit:"",city:"",state:"CA",zip:"",own_or_rent:"",years_at_address:""},
-  contact: {email:"",phone:""},
+  contact: {email:"",phone:"",moter_contact_consent:null,moter_contact_consent_at:""},
   prior_insurance: {currently_insured:null,carrier:"",years_with_carrier:"",bodily_injury_limits:"",expiration_date:"",lapse_reason:""},
   coverage: {effective_date:defaultEff()},
   consent: false, _addrFromLicense: false, _licenseAddr: null,
@@ -525,9 +532,10 @@ function bindStatic(){
     } else if (el.type === "checkbox") el.checked = !!v;
     else el.value = v ?? "";
   });
-  togglePrior(); toggleGarage(); renderPkgInfo(); syncCarrier();
+  togglePrior(); toggleGarage(); renderPkgInfo(); syncCarrier(); toggleMoterConsent();
 }
-const BOOL_RADIOS = ["prior_insurance.currently_insured", "address.garaging_same_as_license", "screen.incidents", "screen.license_valid", "screen.sr22", "screen.confirm", "other_claims.any", "screen.family"];
+function toggleMoterConsent(){ $("#moterConsentNo").classList.toggle("hidden", S.contact.moter_contact_consent !== false); }
+const BOOL_RADIOS = ["contact.moter_contact_consent", "prior_insurance.currently_insured", "address.garaging_same_as_license", "screen.incidents", "screen.license_valid", "screen.sr22", "screen.confirm", "other_claims.any", "screen.family"];
 // Agency rule: garaging defaults to the main driver's license address and
 // the user confirms it. Without a license address they just type it.
 function toggleGarage(){
@@ -556,6 +564,7 @@ $("#form").addEventListener("input", e => {
     S.drivers.forEach(d => d.clean_record = !v); save();
     if (v) showErrors({"screen.incidents": NOT_CLEAN});
   }
+  if (el.name === "contact.moter_contact_consent") { S.contact.moter_contact_consent_at = new Date().toISOString(); save(); toggleMoterConsent(); }
   if (el.name === "screen.confirm") { applyConfirm(v); return; }
   if (el.name === "screen.marital") { S.screen._maritalTouched = true; applyMarital(v); return; }
   if (el.name === "screen.family" && v === false) showErrors({"screen.family": NOT_FAMILY});
@@ -1302,6 +1311,7 @@ function validateStep(step){
     if (v.annual_miles !== "" && Number(v.annual_miles) < 10000) e[`vehicles.${i}.annual_miles`] = "Miles per year can't be less than 10,000";
   });
   if (step === "address") {
+    if (S.contact.moter_contact_consent == null) e["contact.moter_contact_consent"] = "Please choose Yes or No";
     const same = S.address.garaging_same_as_license, la = S._licenseAddr;
     if (la && same == null) e["address.garaging_same_as_license"] = "Please confirm";
     else if (la && same && la.state !== "CA") e["address.garaging_same_as_license"] = "Your license address is outside California. Choose No and enter where the cars are kept.";
