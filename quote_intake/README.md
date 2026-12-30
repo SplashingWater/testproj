@@ -63,7 +63,7 @@ Tests: `python3 -m unittest tests.test_quote_intake`
    windshield corner, with photo tips.
    The step opens with only the VIN guide and photo places for Car 1 and
    Car 2 (Min, 2026-12-29). A car's details appear once it has a photo, or
-   after "No photo? Type a car's details". An empty Car 2 is skipped.
+   (no typing-only option, Min 2026-12-29). An empty Car 2 is skipped.
    Each car's title (Min, 2026-12-29) names the car on one wrapping line:
    "1. 2023 Tesla Model 3  5YJ3E1EA0PF573272  CA-9GOY821". Values read from
    the photos or the VIN lookup can't be edited; removing the photo clears
