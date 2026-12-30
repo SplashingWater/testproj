@@ -92,6 +92,10 @@ PACKAGE_PRESETS = {
                 "rental": False, "roadside": False},
 }
 
+# Shown beside the phone number; keep the same as #moterConsentText in index.html.
+MOTER_CONTACT_CONSENT_TEXT = (
+    "May MOTER Insurance call or text you at this number about offers related to this quote? They may use automatic dialing or a prerecorded or artificial voice, and calls may be recorded. You don't have to agree to buy insurance. Reply STOP to opt out. Message and data rates may apply.")
+
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 ZIP_RE = re.compile(r"^\d{5}(-\d{4})?$")
 VIN_RE = re.compile(r"^[A-HJ-NPR-Z0-9]{17}$")
@@ -174,6 +178,13 @@ def normalize(raw, today=None):
         contact["phone"] = contact["phone"][1:]
     if len(contact["phone"]) != 10:
         c.errors["contact.phone"] = "Enter a 10-digit US phone number"
+    # Min (2026-12-29): may MOTER call or text? Saved with when it was answered
+    # and the exact wording shown. Anything but True counts as not agreed, and
+    # No doesn't stop the request (the customer is told to call us).
+    contact["moter_contact_consent"] = rc.get("moter_contact_consent") is True
+    at = _s(rc.get("moter_contact_consent_at"))[:40]
+    contact["moter_contact_consent_at"] = at if re.fullmatch(r"[0-9T:.\-+Z]+", at) else ""
+    contact["moter_contact_consent_text"] = MOTER_CONTACT_CONSENT_TEXT
 
     # Garaging address
     ra = raw.get("address") or {}
