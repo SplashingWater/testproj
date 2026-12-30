@@ -185,7 +185,7 @@ nav.footer .back{flex:0 0 96px}
     <div id="licMsgs"></div>
     <button type="button" class="btn btn-add" id="addLicense" style="margin-top:12px">Add more driver's license</button>
     <div class="hint" id="licLimit" style="font-size:13px;margin-top:6px"></div>
-    <button type="button" class="btn-link" id="addTyped" style="margin-top:6px;border:0;background:none;font:inherit;font-size:14px;cursor:pointer">No photo? Add a driver by typing</button>
+    <button type="button" class="btn-link hidden" id="addTyped" style="margin-top:6px;border:0;background:none;font:inherit;font-size:14px;cursor:pointer">No photo? Add a driver by typing</button>
   </div>
   <div id="drivers"></div>
   <div class="card" id="householdCard" style="margin-top:14px">
@@ -885,6 +885,7 @@ const newDriver = () => ({...blankDriver(), clean_record: S.screen.incidents == 
   license_valid_3yr: S.screen.license_valid, sr22_required: S.screen.sr22});
 // Min (2026-12-28): front of the license only. Two photo places up top (you,
 // and a second driver if any); "Add more driver's license" adds another.
+// Min (2026-12-29): no "add a driver by typing" link; drivers come from photos.
 // The second place is optional: only a photo there creates driver 2.
 function licTitle(i){ return i === 0 ? "Your license" : i === 1 ? "Second driver's license (if any)" : `Driver ${i + 1}'s license`; }
 function renderLicSlots(){
