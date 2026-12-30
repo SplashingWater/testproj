@@ -188,13 +188,6 @@ nav.footer .back{flex:0 0 96px}
     <button type="button" class="btn-link hidden" id="addTyped" style="margin-top:6px;border:0;background:none;font:inherit;font-size:14px;cursor:pointer">No photo? Add a driver by typing</button>
   </div>
   <div id="drivers"></div>
-  <div class="card" id="householdCard" style="margin-top:14px">
-    <div class="field" style="margin:0"><label class="lbl" for="screen_marital">Marital status</label>
-      <select id="screen_marital" name="screen.marital"><option value="">Choose…</option><option value="single">Single</option>
-        <option value="married">Married</option><option value="domestic_partner">Registered domestic partner</option>
-        <option value="divorced">Divorced</option><option value="separated">Separated</option><option value="widowed">Widowed</option></select>
-      <div class="hint" style="font-size:13px;margin-top:4px" id="spouseHint"></div><div class="err"></div></div>
-  </div>
 </section>
 
 <!-- 2. Vehicles -->
@@ -367,7 +360,8 @@ nav.footer .back{flex:0 0 96px}
     <div class="field" data-maritalfield><label class="lbl">Marital status</label>
       <select data-f="marital_status"><option value="">Choose…</option><option value="single">Single</option>
         <option value="married">Married</option><option value="domestic_partner">Domestic partner</option>
-        <option value="divorced">Divorced</option><option value="separated">Separated</option><option value="widowed">Widowed</option></select><div class="err"></div></div>
+        <option value="divorced">Divorced</option><option value="separated">Separated</option><option value="widowed">Widowed</option></select>
+      <div class="hint" style="font-size:13px;margin-top:4px" data-spousehint></div><div class="err"></div></div>
     <div class="field"><label class="lbl">Age when first licensed</label>
       <input type="number" data-f="age_first_licensed" inputmode="numeric" min="16" max="55"><div class="err"></div>
       <div class="hint" style="font-size:13px;margin-top:4px" data-yearsnote>We assume 16. Change it if you got your license later.</div></div>
@@ -609,7 +603,9 @@ function renderList(kind){
     }
     // Min (2026-12-28): "Add another car" sits right after the newest car's photos
     // and adds the next car with its own VIN and plate photo places.
-    if (kind === "drivers" && i === 0) { $("[data-relfield]", card).remove(); $("[data-maritalfield]", card).remove(); }
+    // Min (2026-12-29): marital status is asked in every driver's card,
+    // like age first licensed. Driver 1's answer drives the spouse defaults.
+    if (kind === "drivers" && i === 0) $("[data-relfield]", card).remove();
     $$("select[data-states]", card).forEach(fillStates);
     $$("[data-f]", card).forEach(el => {
       const f = el.dataset.f;
@@ -628,6 +624,7 @@ function renderList(kind){
         if (f === "relationship") { item._relTouched = true; $("[data-relhint]", card) && ($("[data-relhint]", card).textContent = ""); }
         if (kind === "drivers" && f === "date_of_birth") { if (i === 0) S.drivers.forEach((_, j) => suggestRelationship(j)); else suggestRelationship(i); }
         if (f === "anti_theft") item._antiTouched = true;
+        if (kind === "drivers" && i === 0 && f === "marital_status") { S.screen.marital = v; S.screen._maritalTouched = true; applyMarital(v); return; }
         if (f === "year" && !item._antiTouched) {
           // Agency rule (Min, 2026-12-24): 2023 or newer starts on Yes, older on No.
           const n = Number(v); item.anti_theft = String(v).length === 4 && n ? (n >= 2023 ? "yes" : "no") : ""; save();
@@ -642,7 +639,7 @@ function renderList(kind){
     if (kind === "drivers") updateYearsNote(card, item);
     box.append(card);
   });
-  if (kind === "drivers") renderLicSlots();
+  if (kind === "drivers") { renderLicSlots(); updateSpouseHint(); }
   if (kind === "vehicles") { renderVehPhotos(); renderFin(); }
 }
 // Min (2026-12-29): plate, state, VIN, year, make and model read from the
@@ -681,7 +678,7 @@ function updateCompact(card, v){
 // driver's name has been typed).
 function toggleHousehold(){
   const any = Object.keys(photos).some(k => k.startsWith("license_front_")) || S.drivers.some(d => d.first_name || d.last_name || d._typed);
-  $("#householdCard")?.classList.toggle("hidden", !any);
+  return any;
 }
 function driverTitle(card, d){
   const i = +card.dataset.index, name = [d.first_name, d.last_name].filter(Boolean).join(" ");
@@ -829,11 +826,12 @@ function autoMarital(){
   let m = n === 1 ? "single" : n === 2 ? "married" : S.screen.marital;
   if (n === 2 && r1 && r1 !== "spouse") m = "";
   if (m === S.screen.marital) return;
-  S.screen.marital = m; $("#screen_marital").value = m; applyMarital(m);
+  S.screen.marital = m; applyMarital(m);
 }
 function updateSpouseHint(){
-  $("#spouseHint").textContent = isMarried(S.screen.marital)
-    ? "Your spouse or partner needs to be one of the drivers above, with their license. " + NO_SPOUSE_LICENSE : "";
+  const h = $(`[data-driver][data-index="0"] [data-spousehint]`); if (!h) return;
+  h.textContent = isMarried(S.screen.marital)
+    ? "Your spouse or partner needs to be one of the drivers, with their license photo above. " + NO_SPOUSE_LICENSE : "";
 }
 // With more than two drivers, guess each one's relationship from the birth
 // dates (16+ years younger = child, 16+ years older = parent). The customer
@@ -1235,7 +1233,6 @@ function showErrors(errs){
   for (const [path, msg] of Object.entries(errs)) {
     const el = fieldFor(path); if (!el) continue;
     const f = el.closest(".field"); f.classList.add("invalid"); $(".err", f).textContent = msg;
-    if (el.closest("#householdCard.hidden")) $("#householdCard").classList.remove("hidden");
     const hid = el.closest("[data-vehicle].hidden, [data-driver].hidden");
     if (hid) { (hid.matches("[data-driver]") ? S.drivers : S.vehicles)[hid.dataset.index]._typed = true; hid.classList.remove("hidden"); save(); }
     const folded = el.closest("[data-vbody]") && el.closest("[data-vehicle].collapsed, [data-driver].collapsed");
@@ -1261,10 +1258,10 @@ function validateStep(step){
   if (step === "drivers") {
     if (S.screen.confirm == null) e["screen.confirm"] = "Please choose Confirm or Deny";
     else if (!S.screen.confirm) e["screen.confirm"] = DENIED;
-    req(e, "screen.marital", S.screen.marital, "Please answer");
+    req(e, "drivers.0.marital_status", S.screen.marital, "Please answer");
     const spouses = S.drivers.filter((d, i) => i > 0 && d.relationship === "spouse").length;
-    if (isMarried(S.screen.marital) && spouses === 0) e["screen.marital"] = "Please add your spouse or partner as a driver. " + NO_SPOUSE_LICENSE;
-    if (spouses > 1) e["screen.marital"] = "Only one driver can be your spouse or partner";
+    if (isMarried(S.screen.marital) && spouses === 0) e["drivers.0.marital_status"] = "Please add your spouse or partner as a driver. " + NO_SPOUSE_LICENSE;
+    if (spouses > 1) e["drivers.0.marital_status"] = "Only one driver can be your spouse or partner";
   }
   if (step === "drivers") S.drivers.forEach((d, i) => {
     ["first_name","last_name","date_of_birth","license_number","license_state","gender","marital_status","age_first_licensed"].forEach(k => req(e, `drivers.${i}.${k}`, d[k]));
