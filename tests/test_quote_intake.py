@@ -107,6 +107,23 @@ class SchemaTests(unittest.TestCase):
         owned = dict(valid()["vehicles"][0], ownership="own", lienholder="Ally Financial")
         self.assertEqual(schema.normalize(valid(vehicles=[owned]), today=TODAY)["vehicles"][0]["lienholder"], "")
 
+    def test_moter_contact_consent(self):
+        c = schema.normalize(valid(), today=TODAY)["contact"]
+        self.assertFalse(c["moter_contact_consent"])
+        self.assertEqual(c["moter_contact_consent_text"], schema.MOTER_CONTACT_CONSENT_TEXT)
+        raw = valid(); raw["contact"] = dict(raw["contact"], moter_contact_consent="yes")
+        self.assertFalse(schema.normalize(raw, today=TODAY)["contact"]["moter_contact_consent"])
+        raw["contact"].update(moter_contact_consent=True, moter_contact_consent_at="2026-12-29T20:00:00.000Z")
+        c = schema.normalize(raw, today=TODAY)["contact"]
+        self.assertTrue(c["moter_contact_consent"])
+        self.assertEqual(c["moter_contact_consent_at"], "2026-12-29T20:00:00.000Z")
+        raw["contact"]["moter_contact_consent_at"] = "<script>"
+        self.assertEqual(schema.normalize(raw, today=TODAY)["contact"]["moter_contact_consent_at"], "")
+
+    def test_moter_consent_wording_matches_form(self):
+        html = open(os.path.join(os.path.dirname(schema.__file__), "static", "index.html")).read()
+        self.assertIn(schema.MOTER_CONTACT_CONSENT_TEXT, html)
+
     def test_california_only(self):
         a = dict(valid()["address"], state="NV", zip="89101")
         with self.assertRaises(schema.ValidationError) as cm:
