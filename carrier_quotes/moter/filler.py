@@ -4,24 +4,33 @@ Needs the `playwright` package. It fills Basic Info, Vehicles and Drivers once,
 then prices each coverage option on the same quote. It stops at the Quote page
 and never opens Additional Info or Payment.
 
-PRACTICE ONLY. MOTER has not given written permission, so run() refuses any
-address that isn't this computer. See README.md for what has to happen before
-that changes.
+run() uses the practice copy on this computer unless it is called with
+live=True, and then it accepts MOTER's customer quote site and nothing else.
+A live run opens a window and leaves one click, Continue on Basic Info, to a
+person, because that click agrees to calls and texts from MOTER.
 """
 
+import os
 import re
+from datetime import datetime
 from decimal import Decimal
 from urllib.parse import urlparse
 
-from .plan import build
+from .plan import NeedsReview, build
 
+# Pictures of the page where a live run stopped. They can show a customer's
+# details, so they stay in the user's home folder.
+PROBLEM_DIR = os.path.expanduser("~/.quote_intake/moter-problems")
 LOCAL_HOSTS = {"127.0.0.1", "localhost"}
+LIVE_URL = "https://quote.moterinsurance.com/"
 STEP_TIMEOUT_MS = 15_000
 # MOTER took 10 to 15 seconds to price each option.
 PRICE_TIMEOUT_MS = 60_000
+# How long a live run waits for the person at the computer.
+PERSON_TIMEOUT_MS = 10 * 60_000
 
 
-class LiveSiteDisabled(Exception):
+class WrongSite(Exception):
     pass
 
 
@@ -29,11 +38,24 @@ class StepFailed(Exception):
     """A page didn't look or behave as expected. Nothing is guessed past it."""
 
 
-def check_practice_url(url):
-    if urlparse(url).hostname not in LOCAL_HOSTS:
-        raise LiveSiteDisabled(
-            "Quoting on MOTER's live site is switched off until MOTER agrees in writing. "
-            "Use the practice copy.")
+def check_url(url, live):
+    if live and url != LIVE_URL:
+        raise WrongSite(f"A live run only opens {LIVE_URL}")
+    if not live and urlparse(url).hostname not in LOCAL_HOSTS:
+        raise WrongSite("A practice run only opens the practice copy on this computer")
+
+
+def check_seen(record):
+    """A live run only uses pages someone has seen on the real site."""
+    unseen = []
+    if len(record["drivers"]) > 1:
+        unseen.append("MOTER's page for a second driver hasn't been checked yet")
+    if len(record["vehicles"]) > 1:
+        unseen.append("MOTER's pages for a second car haven't been checked yet")
+    if (record.get("other_claims") or {}).get("any"):
+        unseen.append("MOTER's questions after a claim haven't all been checked yet")
+    if unseen:
+        raise NeedsReview(unseen)
 
 
 def parse_price(text):
@@ -53,6 +75,18 @@ def parse_quote_number(text):
     if len(found) != 1:
         raise StepFailed("Could not read one clear quote number on the page")
     return found.pop()
+
+
+def _save_picture(page):
+    """Keep a picture of the page a live run stopped on. Return its path, or None."""
+    try:
+        os.makedirs(PROBLEM_DIR, mode=0o700, exist_ok=True)
+        path = os.path.join(PROBLEM_DIR, f"{datetime.now():%Y-%m-%d-%H%M%S}.png")
+        page.screenshot(path=path, full_page=True)
+        os.chmod(path, 0o600)
+        return path
+    except Exception:
+        return None  # The window may already be closed; the reason still gets reported.
 
 
 class _Page:
@@ -124,14 +158,20 @@ class _Page:
         self.page.get_by_role("button", name=name, exact=True).click()
 
 
-def _basic(p, basic):
-    p.at("Primary Named Insured Info", "Basic Info")
+def _basic(p, basic, live):
+    p.at("Primary Named Insured Info", "Basic Info", timeout=PERSON_TIMEOUT_MS if live else None)
     for label, value in basic.items():
         if label == "State":
             p.choose(label, value, role="combobox")
         elif value:
             p.text(label, value)
-    p.click("Continue")
+    if live:
+        print("Basic Info is filled in. Check it in the window. If the customer agrees that MOTER "
+              "may call or text them, click Continue there.", flush=True)
+        p.at("Add your first vehicle", "Basic Info, waiting for someone to click Continue",
+             timeout=PERSON_TIMEOUT_MS)
+    else:
+        p.click("Continue")
 
 
 def _vehicles(p, vehicles):
@@ -248,40 +288,54 @@ def _price_option(p, answers, cars):
     return {"price": str(price), "term_months": months, "quote_number": parse_quote_number(body)}
 
 
-def run(record, url, headless=True):
+def run(record, url, headless=True, live=False):
     """Return {package: {"status": "quoted" | "not_available", ...}}.
 
-    Every quoted result has "sample": True because only the practice copy can
-    be used today. Sample prices must never be shown to a customer as real.
+    Practice results have "sample": True. Sample prices must never be shown to
+    a customer as real.
     """
-    check_practice_url(url)
+    check_url(url, live)
+    if live:
+        check_seen(record)
     plan = build(record)
-    from playwright.sync_api import Error as PlaywrightError, sync_playwright
+    try:
+        from playwright.sync_api import Error as PlaywrightError, sync_playwright
+    except ImportError as e:
+        raise StepFailed("The playwright package isn't installed. Run: "
+                         "python -m pip install playwright") from e
 
     results = {k: {"status": "not_available", "reason": why} for k, why in plan["skipped"].items()}
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(headless=headless)
+        try:
+            browser = pw.chromium.launch(headless=headless and not live)
+        except PlaywrightError as e:
+            raise StepFailed("The browser window couldn't open. Try: "
+                             "python -m playwright install chromium") from e
         try:
             page = browser.new_page()
             page.set_default_timeout(STEP_TIMEOUT_MS)
             # Practice runs can't reach anything but this computer, even if a
             # page links or redirects somewhere else.
-            page.route("**/*", lambda route: route.continue_()
-                       if urlparse(route.request.url).hostname in LOCAL_HOSTS else route.abort())
+            if not live:
+                page.route("**/*", lambda route: route.continue_()
+                           if urlparse(route.request.url).hostname in LOCAL_HOSTS else route.abort())
             page.goto(url)
             p = _Page(page)
             try:
-                _basic(p, plan["basic"])
+                _basic(p, plan["basic"], live)
                 _vehicles(p, plan["vehicles"])
                 _drivers(p, plan["drivers"])
                 for n, (package, answers) in enumerate(plan["options"].items()):
                     if n:
                         p.click("Back")
-                    results[package] = {"status": "quoted", "sample": True,
+                    results[package] = {"status": "quoted", "sample": not live,
                                         **_price_option(p, answers, len(plan["vehicles"]))}
-            except PlaywrightError as e:
-                raise StepFailed(f"{p.where}: the page didn't respond as expected "
-                                 f"({type(e).__name__})") from e
+            except (PlaywrightError, StepFailed) as e:
+                why = str(e) if isinstance(e, StepFailed) else (
+                    f"{p.where}: the page didn't respond as expected ({type(e).__name__})")
+                picture = _save_picture(page) if live else None
+                raise StepFailed(why + (f". A picture of the page is in {picture}"
+                                        if picture else "")) from e
         finally:
             browser.close()
     return results
