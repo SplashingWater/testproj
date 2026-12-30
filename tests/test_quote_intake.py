@@ -65,6 +65,9 @@ class SchemaTests(unittest.TestCase):
         self.assertEqual(out["coverage"]["options"][1]["bodily_injury"], "100/300")
         self.assertEqual(out["coverage"]["um_rejection_required"], ["state_minimum"])
         self.assertFalse(any(o["rental"] or o["roadside"] for o in out["coverage"]["options"]))
+        sc = schema.normalize(valid(screening={"confirmed": True, "confirmed_at": "2026-12-28T17:30:00Z",
+                                               "answers": [{"question": "Q?", "answer": "No"}]}), today=TODAY)["screening"]
+        self.assertEqual((sc["confirmed"], sc["answers"][0]["answer"]), (True, "No"))
 
     def test_errors_are_keyed_by_field(self):
         bad = valid(drivers=[{"first_name": "", "date_of_birth": "2015-01-01"}], consent=False)
@@ -86,12 +89,23 @@ class SchemaTests(unittest.TestCase):
             schema.normalize(valid(vehicles=[v]), today=TODAY)
 
     def test_financed_car_needs_physical_damage(self):
-        v = dict(valid()["vehicles"][0], ownership="finance")
+        v = dict(valid()["vehicles"][0], ownership="finance", lienholder="Ally Financial")
         out = schema.normalize(valid(vehicles=[v]), today=TODAY)
         smin = out["coverage"]["options"][0]
         self.assertFalse(smin["available"])
         self.assertIn("lender", smin["unavailable_reason"])
         self.assertEqual(out["coverage"]["um_rejection_required"], [])
+
+    def test_financed_car_needs_lienholder(self):
+        v = dict(valid()["vehicles"][0], ownership="lease")
+        with self.assertRaises(schema.ValidationError) as cm:
+            schema.normalize(valid(vehicles=[v]), today=TODAY)
+        self.assertIn("vehicles.0.lienholder", cm.exception.errors)
+        v["lienholder"] = "Toyota Financial Services"
+        out = schema.normalize(valid(vehicles=[v]), today=TODAY)
+        self.assertEqual(out["vehicles"][0]["lienholder"], "Toyota Financial Services")
+        owned = dict(valid()["vehicles"][0], ownership="own", lienholder="Ally Financial")
+        self.assertEqual(schema.normalize(valid(vehicles=[owned]), today=TODAY)["vehicles"][0]["lienholder"], "")
 
     def test_california_only(self):
         a = dict(valid()["address"], state="NV", zip="89101")
@@ -274,6 +288,24 @@ class VinTests(unittest.TestCase):
         self.assertIn("vehicles.0.vin", cm.exception.errors)
 
 
+class VehicleDataTests(unittest.TestCase):
+    def test_decode_and_plate_parse(self):
+        from quote_intake import plate, vehicle_data
+        sent = []
+        def fake(vin):
+            sent.append(vin)
+            return {"Results": [{"ModelYear": "2003", "Make": "HONDA", "Model": "Accord"}]}
+        self.assertEqual(vehicle_data.decode("1hgcm82633a004352", fetch=fake),
+                         {"year": "2003", "make": "HONDA", "model": "Accord"})
+        self.assertEqual(sent, ["1HGCM82633A004352"])  # only the VIN is sent
+        self.assertIsNone(vehicle_data.decode("1HGCM82633A004353", fetch=fake))  # bad check digit
+        self.assertIsNone(vehicle_data.decode("2HGCM82633A004352", fetch=lambda v: 1 / 0))
+        self.assertEqual(plate.parse_result({"found": True, "all_clear": True, "plate": "8abc 123", "state": "ca"}),
+                         ("8ABC123", "CA", True))
+        self.assertEqual(plate.parse_result({"found": True, "all_clear": False, "plate": "8AB?123", "state": "CA"}),
+                         ("", "", False))
+
+
 class StoreTests(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
@@ -392,7 +424,7 @@ class ServerTests(unittest.TestCase):
             return e.code, json.load(e)
 
     def test_three_options_prices_and_choice(self):
-        v = dict(valid()["vehicles"][0], ownership="lease")
+        v = dict(valid()["vehicles"][0], ownership="lease", lienholder="Toyota Financial Services")
         data = valid(vehicles=[v], coverage={"effective_date": (date.today() + timedelta(days=3)).isoformat()})
         status, body = self.post("/api/quote-requests", {"data": json.dumps(data)}, {})
         self.assertEqual(status, 201, body)
@@ -463,6 +495,13 @@ class ServerTests(unittest.TestCase):
         status, body = self.post("/api/quote-requests", {"data": json.dumps({"consent": True})}, {})
         self.assertEqual(status, 422)
         self.assertIn("drivers", body["fields"])
+
+    def test_plate_and_vin_decode_endpoints(self):
+        status, body = self.post("/api/plate-scan", {}, {"photo": JPEG})
+        self.assertEqual((status, body["plate"]), (200, ""))
+        self.assertTrue(body["warnings"])
+        status, raw = self.get("/api/vin-decode/NOTAVIN", token=None)
+        self.assertEqual((status, json.loads(raw)), (200, {"vehicle": None}))
 
     def test_vin_scan_endpoint(self):
         status, body = self.post("/api/vin-scan", {"barcode": "I1HGCM82633A004352"}, {"photo": JPEG})

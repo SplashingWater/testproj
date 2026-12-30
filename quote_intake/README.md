@@ -16,19 +16,32 @@ Tests: `python3 -m unittest tests.test_quote_intake`
 
 ## Flow
 
-0. **Three quick questions** (top of the first screen): every driver's license
-   valid with no expiry, suspension or revocation in 3 years ("No" declines), any accidents, tickets
-   or DUIs in 3 years ("Yes" declines the quote), and whether the cars are
-   paid off, financed or leased (applied to each car, changeable per car).
-1. **Drivers**: photo of the back of each license (PDF417 barcode) and the
-   front. The barcode fills name, date of birth, license number and state,
+0. **Quick questions** (Min, 2026-12-28): four questions with fixed answers
+   shown as ticked boxes (family Yes; accidents/tickets/DUI No; license
+   problems No; SR-22 No), then "I confirm all above answers are true" with
+   Confirm / Deny. Only Confirm sets the driver answers; Deny stops the quote
+   with the agency phone number. The wording and confirmation time are saved
+   as `screening` on the request.
+1. **Drivers**: driver details fold and start folded (Min, 2026-12-29). The
+   title reads "Primary Named Insured: First Last" (or "Driver 2: ..."), with
+   "Gender: ...;  DOB: MM/DD/YYYY;  License: CA A1234567" under it. Details
+   read from the license photo can't be edited (remove the photo to change
+   them); age first licensed stays editable. Photo of the front of each driver's license (Min,
+   2026-12-28). Two places show at the top ("Your license" and "Second
+   driver's license (if any)"); "Add more driver's license" adds another
+   place each time (up to 6). Only a photo creates a driver; empty places can
+   be removed. The front is read with the AI read (needs the API key); if it
+   can't be read, the customer types the details. "No photo? Add a driver by
+   typing" adds a driver without a photo. Removing a photo clears the details
+   read from it (not ones the customer changed) and removes a driver that has
+   no typed details; a read still running for it is ignored. The read fills name, date of birth, license number and state,
    and the main driver's address. The user checks and edits, then answers
    what the card doesn't hold: marital status, age first licensed (pre-filled
    at 16, can be raised up to 55; years licensed is worked out from it), and whether
    they had any accidents, tickets or DUIs in 3 years (agency rule: clean
    records only, so "yes" stops the quote with a polite message).
 2. **Vehicles**: plate photo and VIN sticker photo (the VIN is read from its
-   barcode, or by AI, and checked with the VIN check digit), plate or VIN, year/make/model, ownership,
+   barcode, or by AI, and checked with the VIN check digit), plate or VIN, year/make/model,
    how long they've had it (estimated from the model year,
    under a year = 6-12 months; editable), use (defaults to commute), annual
    anti-theft device (Yes for model year 2023+, else No; customer can change), miles
@@ -42,10 +55,26 @@ Tests: `python3 -m unittest tests.test_quote_intake`
    dates (16+ years younger = child, older = parent). No "other" relationship.
    Up front, an SR-22 (financial responsibility filing) "Yes" stops the quote.
    Vehicles: VIN photo first (required; typing allowed), then plate photo.
+   The plate number and state are read from the plate photo with the AI
+   read (needs the API key). Year, make and model come from the VIN via
+   NHTSA's free vPIC decoder (`GET /api/vin-decode/<vin>`, only the VIN is
+   sent); a mismatch with what the customer typed is flagged, not overwritten.
    A "Where do I find the VIN?" guide shows the door-frame sticker and the
    windshield corner, with photo tips.
-   Then: any hail/weather, theft/vandalism/fire or glass claims in 3 years
-   (type, when, paid over $1,000). These never decline the quote.
+   The step opens with only the VIN guide and photo places for Car 1 and
+   Car 2 (Min, 2026-12-29). A car's details appear once it has a photo
+   (no typing-only option, Min 2026-12-29). An empty Car 2 is skipped.
+   Each car's title (Min, 2026-12-29) names the car on one wrapping line:
+   "1. 2023 Tesla Model 3  5YJ3E1EA0PF573272  CA-9GOY821". Values read from
+   the photos or the VIN lookup can't be edited; removing the photo clears
+   them and shows the boxes again. Anything not read stays a box to type in.
+   Under each car's title, "Owned" (ticked to start), "Financed" and
+   "Leased" checkboxes (Min, 2026-12-29; only one can be ticked). Either opens one lienholder
+   box that stays visible when the car is folded. The lienholder comes
+   from a list of 100 large U.S. auto lenders (or the customer types one).
+   Unchecked cars are sent as owned.
+   Weather, theft and glass claims are not asked (Min, 2026-12-28); the
+   request is sent with none.
 3. **Address & contact**: garaging address defaults to the main driver's
    license address and the user confirms it (or enters another CA address);
    email, phone.
@@ -66,9 +95,11 @@ Tests: `python3 -m unittest tests.test_quote_intake`
   `AGENCY_CA_LICENSE`) show on the form and are saved on
   every record (needed on written quotes and quote emails).
 
-## Reading the license
+## Reading the license and VIN
 
-`license.scan()` tries, in order:
+The form sends only the front of each license, which `license.scan()` reads
+with step 3 below. (`license.scan()` still accepts back/barcode input, which
+the form no longer sends.) `vin.scan()` tries, in order:
 
 1. Barcode text decoded in the browser (`BarcodeDetector`, Chrome on
    Android/desktop; not iOS Safari).
