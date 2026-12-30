@@ -43,6 +43,10 @@ input:focus,select:focus{outline:2px solid var(--blue);outline-offset:-1px;borde
 .field.invalid .err{display:block}
 .prefilled input,.prefilled select{background:#FFFBEA}
 .seg{display:flex;flex-wrap:wrap;gap:8px}
+.qa{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--border)}
+.qa .q{flex:1}
+.qa .fixed{flex:0 0 64px;width:64px;display:flex;gap:6px;align-items:center;justify-content:flex-start;font-weight:600;white-space:nowrap;color:var(--text)}
+.qa .fixed .box{width:22px;height:22px;border-radius:5px;background:var(--blue);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:15px;line-height:1}
 .seg label{flex:1 1 auto;min-width:88px;text-align:center;padding:12px 10px;border:1px solid var(--border);border-radius:10px;
   background:#fff;font-size:15px;cursor:pointer;min-height:48px;display:flex;align-items:center;justify-content:center}
 .seg input{position:absolute;opacity:0;pointer-events:none}
@@ -54,14 +58,48 @@ input:focus,select:focus{outline:2px solid var(--blue);outline-offset:-1px;borde
 .btn-primary:disabled{opacity:.5}
 .btn-secondary{background:#fff;color:var(--blue);border:1px solid var(--border)}
 .btn-link{background:none;color:var(--blue);padding:8px 0;min-height:0;font-weight:500}
+.vtoggle{background:none;border:0;padding:0;font:inherit;font-weight:700;font-size:17px;color:inherit;cursor:pointer;display:flex;align-items:baseline;gap:6px;text-align:left}
+.vtoggle .chev{display:inline-block;font-size:2em;line-height:1;align-self:flex-start;margin-top:-4px;transition:transform .15s;color:var(--blue)}
+.vsum{font-weight:400;font-size:14px;color:#6b7280}
+[data-vehicle].collapsed .chev{transform:rotate(-90deg)}
+[data-driver].collapsed .chev{transform:rotate(-90deg)}
+[data-vehicle].collapsed [data-vbody]{display:none}
+[data-driver].collapsed [data-vbody]{display:none}
+[data-vehicle].collapsed h3{margin-bottom:0}
+[data-driver].collapsed h3{margin-bottom:0}
+[data-vehicle].collapsed .finmore{margin:10px 0 0}
+.finrow:empty{display:none}
+.dsub{font-size:15px;color:#374151;margin:-6px 0 12px 23px}
+.dsub:empty{display:none}
+[data-driver].collapsed .dsub{margin-bottom:0;margin-top:6px}
+label.photo.drop{outline:3px dashed var(--blue);outline-offset:2px}
+.vcompact{margin:4px 0 14px;padding:10px 12px;border-radius:10px;background:#f3f5f8;font-size:15px;line-height:1.5}
+.vcompact [data-vline1]{font-weight:600}
+[data-title]{flex-wrap:wrap;display:inline-flex;align-items:baseline;column-gap:10px;row-gap:2px}
+[data-title] .vin{font-family:ui-monospace,Menlo,monospace;font-weight:400;font-size:14px;color:#374151}
+[data-title] .tplate{font-weight:400;font-size:15px;color:#374151}
+.vcompact .vin{font-family:ui-monospace,Menlo,monospace;font-weight:400;font-size:14px;color:#374151}
+.field.locked{display:none}
+.row:not(:has(.field:not(.locked))){display:none}
+.finrow .finmore{margin:0 0 14px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:#fafbfd}
+.hright{display:flex;align-items:center;gap:18px;flex-basis:100%;padding-left:23px}
+.hfin{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
+.hfin input{width:20px;height:20px}
+[data-vehicle] h3{flex-wrap:wrap;gap:6px}
 .btn-remove{background:none;border:0;color:var(--red);font:inherit;font-size:14px;cursor:pointer;padding:6px}
+.addcar-row{display:flex;justify-content:flex-end;margin:8px 0 4px}
+.addcar-row.hidden{display:none}
+.btn-addcar{width:auto;padding:8px 14px;font-size:15px;border:1.5px dashed var(--blue);background:var(--blue-l);color:var(--blue)}
 .btn-add{width:100%;border:1.5px dashed var(--blue);background:var(--blue-l);color:var(--blue)}
 nav.footer{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--border);
   padding:12px 16px calc(12px + env(safe-area-inset-bottom));display:flex;gap:10px;z-index:5}
 nav.footer .btn{flex:1}
 nav.footer .back{flex:0 0 96px}
 .photo-row{display:flex;gap:10px}
-.vinguide{margin-top:12px;border:1px solid #dfe3ea;border-radius:12px;padding:10px 12px;background:#fafbfd}
+.lic-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.vphotos{margin-top:14px}
+.vphotos .lbl{margin-bottom:6px}
+.vinguide{margin-top:0;border:1px solid #dfe3ea;border-radius:12px;padding:10px 12px;background:#fafbfd}
 .vinguide summary{font-weight:600;cursor:pointer;color:#0a66ff}
 .vinguide p{margin:8px 0;font-size:14px}
 .vg-row{display:flex;flex-direction:column;gap:14px}
@@ -78,6 +116,10 @@ nav.footer .back{flex:0 0 96px}
 .photo input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
 .photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .photo.has-img{border-style:solid;border-color:var(--green)}
+.photo .rm{position:absolute;right:6px;top:6px;z-index:2;border:0;border-radius:8px;background:rgba(0,0,0,.72);
+  color:#fff;font:600 13px/1 inherit;padding:8px 10px;min-height:32px;cursor:pointer}
+.photo .rm-x{padding:6px 10px;min-height:0}
+.photo .rm:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 .photo .tag{position:absolute;left:6px;bottom:6px;background:rgba(0,0,0,.65);color:#fff;font-size:12px;
   padding:2px 8px;border-radius:8px;z-index:1}
 .photo svg{width:30px;height:30px;stroke:var(--blue)}
@@ -117,52 +159,69 @@ nav.footer .back{flex:0 0 96px}
 
 <!-- 1. Drivers -->
 <section class="step" data-step="drivers" data-title="Drivers">
-  <h2>Who will drive?</h2>
-  <p class="lead">Take a photo of each driver's license. We'll fill in the details for you to check.</p>
   <div class="card privacy" style="font-size:14px;color:var(--sub)">
     <strong style="color:var(--text)">Your privacy.</strong>
     We collect information about you and your vehicles to quote and place your insurance. We may get some of it from others, such as motor vehicle records and insurance reports. We share it only as needed to quote, place and service your policy, or as the law requires. We do not sell your information or share it with other companies for their marketing. You can ask to see and correct the information we hold about you.
     <a href="/privacy" target="_blank" rel="noopener">Read the full privacy notice</a>.
   </div>
   <div class="card" id="screenCard">
-    <h3>A few quick questions</h3>
-    <div class="field"><span class="lbl">Are all the drivers family members who live with you?</span>
-      <div class="seg" data-radio="screen.family" data-opts="yes:Yes|no:No"></div><div class="err"></div></div>
-    <div class="field"><span class="lbl">Has anyone who will drive had a car accident, ticket or DUI in the last 3 years?</span>
-      <div class="hint" style="font-size:13px;margin:-2px 0 6px">Don't count hail or weather damage, theft, vandalism, fire or glass damage. We'll ask about those later.</div>
-      <div class="seg" data-radio="screen.incidents" data-opts="no:No, none|yes:Yes"></div><div class="err"></div></div>
-    <div class="field"><span class="lbl">Does every driver have a valid license that hasn't been expired, suspended or revoked in the last 3 years?</span>
-      <div class="seg" data-radio="screen.license_valid" data-opts="yes:Yes|no:No"></div><div class="err"></div></div>
-    <div class="field"><span class="lbl">Has a court or the DMV told any driver to file an SR-22 (proof of financial responsibility)?</span>
-      <div class="seg" data-radio="screen.sr22" data-opts="no:No|yes:Yes"></div><div class="err"></div></div>
-    <div class="field"><span class="lbl">Are your cars paid off, financed or leased?</span>
-      <div class="seg" data-radio="screen.ownership" data-opts="own:Paid off|finance:Financed|lease:Leased"></div>
-      <div class="hint" style="font-size:13px;margin-top:4px">If your cars differ, you can change each one later.</div><div class="err"></div></div>
+    <h3>Confirm Eligibility</h3>
+    <div class="qa"><span class="q">Are all the drivers licensed and living at the same address?</span>
+      <span class="fixed"><span class="box" aria-hidden="true">✓</span> Yes</span></div>
+    <div class="qa"><span class="q">Has anyone who will drive had a car accident, ticket or DUI in the last 3 years?
+      <span class="hint" style="display:block;font-size:13px;margin-top:2px">Don't count hail or weather damage, theft, vandalism, fire or glass damage.</span></span>
+      <span class="fixed"><span class="box" aria-hidden="true">✓</span> No</span></div>
+    <div class="qa"><span class="q">Is any driver without a valid license, or has any driver's license been expired, suspended or revoked in the last 3 years?</span>
+      <span class="fixed"><span class="box" aria-hidden="true">✓</span> No</span></div>
+    <div class="qa"><span class="q">Has a court or the DMV told any driver to file an SR-22 (proof of financial responsibility)?</span>
+      <span class="fixed"><span class="box" aria-hidden="true">✓</span> No</span></div>
+    <div class="field" style="margin-top:14px"><span class="lbl">I confirm all above answers are true.</span>
+      <div class="seg" data-radio="screen.confirm" data-opts="yes:Confirm|no:Deny"></div><div class="err"></div></div>
+  </div>
+  <div class="card" id="licCard">
+    <h3>Driver's licenses</h3>
+    <p class="hint" style="margin:-4px 0 10px;font-size:14px">Take a photo of the front of each driver's license. We'll fill in the details for you to check.</p>
+    <div class="lic-grid" id="licSlots"></div>
+    <div id="licMsgs"></div>
+    <button type="button" class="btn btn-add" id="addLicense" style="margin-top:12px">Add more driver's license</button>
+    <div class="hint" id="licLimit" style="font-size:13px;margin-top:6px"></div>
+    <button type="button" class="btn-link hidden" id="addTyped" style="margin-top:6px;border:0;background:none;font:inherit;font-size:14px;cursor:pointer">No photo? Add a driver by typing</button>
   </div>
   <div id="drivers"></div>
-  <button type="button" class="btn btn-add" id="addDriver">+ Add another driver</button>
-  <div class="card" id="householdCard" style="margin-top:14px">
-    <div class="field" style="margin:0"><label class="lbl" for="screen_marital">Marital status</label>
-      <select id="screen_marital" name="screen.marital"><option value="">Choose…</option><option value="single">Single</option>
-        <option value="married">Married</option><option value="domestic_partner">Registered domestic partner</option>
-        <option value="divorced">Divorced</option><option value="separated">Separated</option><option value="widowed">Widowed</option></select>
-      <div class="hint" style="font-size:13px;margin-top:4px" id="spouseHint"></div><div class="err"></div></div>
-  </div>
 </section>
 
 <!-- 2. Vehicles -->
 <section class="step" data-step="vehicles" data-title="Vehicles">
   <h2>Which cars?</h2>
   <p class="lead">Take a photo of each car's VIN, then its license plate. We'll fill in the VIN for you to check.</p>
-  <div id="vehicles"></div>
-  <button type="button" class="btn btn-add" id="addVehicle">+ Add another car</button>
-  <div class="card" id="claimsCard" style="margin-top:14px">
-    <div class="field"><span class="lbl">In the last 3 years, any hail or weather damage, theft, vandalism, fire or glass damage to a car?</span>
-      <div class="hint" style="font-size:13px;margin:-2px 0 6px">This won't stop your quote. Insurers just need to know.</div>
-      <div class="seg" data-radio="other_claims.any" data-opts="no:No|yes:Yes"></div><div class="err"></div></div>
-    <div id="claimsList"></div>
-    <button type="button" class="btn btn-link hidden" id="addClaim">+ Add another</button>
+  <!-- Min (2026-12-28): VIN guide first, then each car's two photo places,
+       then "Add another car" right below the newest car's photos. -->
+  <div class="card" id="vehPhotoCard">
+    <details class="vinguide" open>
+      <summary>Where do I find the VIN?</summary>
+      <p>The VIN is 17 letters and numbers. Look in one of these two places:</p>
+      <div class="vg-row">
+        <figure>
+          <img src="/img/vin-door.svg" alt="Driver's door open. The VIN sticker is on the post where the door latches, behind the driver's seat." loading="lazy">
+          <figcaption><strong>1. Driver's door frame (best)</strong> Open the driver's door and look at the post where the door latches, toward the back of the opening. The sticker there often has a barcode we can read.</figcaption>
+        </figure>
+        <figure>
+          <img src="/img/vin-windshield.svg" alt="Car seen from the front. The VIN plate is at the bottom corner of the windshield on your right, the driver's side." loading="lazy">
+          <figcaption><strong>2. Windshield, driver's side</strong> Stand in front of the car and look through the bottom corner of the windshield on the driver's side. That's on your right.</figcaption>
+        </figure>
+      </div>
+      <ul class="vg-tips">
+        <li>Wipe off any dirt first.</li>
+        <li>Avoid glare: tilt the phone a little, and don't use the flash through the windshield.</li>
+        <li>Get all 17 characters in the photo.</li>
+        <li>Can't find it? The VIN is also on your registration card and your insurance card. You can type it in below.</li>
+      </ul>
+    </details>
+    <div id="vehPhotos"></div>
+    <div class="addcar-row"><button type="button" class="btn btn-addcar" id="addVehicle">+ Add another car</button></div>
+    <button type="button" class="btn-link hidden" id="addCarTyped" style="border:0;background:none;font:inherit;font-size:14px;cursor:pointer;padding:0;margin-top:4px">No photo? Type a car's details</button>
   </div>
+  <div id="vehicles"></div>
 </section>
 
 <!-- 3. Address + contact -->
@@ -209,10 +268,9 @@ nav.footer .back{flex:0 0 96px}
     <div class="field">
       <div class="seg" data-radio="prior_insurance.currently_insured" data-opts="yes:Yes|no:No"></div><div class="err"></div></div>
     <div id="priorYes" class="hidden">
-      <div class="field"><label class="lbl" for="p_carrier">Current company</label>
-        <input type="text" id="p_carrier" name="prior_insurance.carrier" list="carriers"><div class="err"></div>
-        <datalist id="carriers"><option>State Farm<option>GEICO<option>Progressive<option>Allstate<option>USAA
-          <option>Liberty Mutual<option>Farmers<option>Nationwide<option>Travelers<option>American Family</datalist></div>
+      <div class="field"><label class="lbl" for="p_carrier_sel">Current company</label>
+        <select id="p_carrier_sel"></select>
+        <input type="text" id="p_carrier" name="prior_insurance.carrier" class="hidden" maxlength="80" placeholder="Company name" style="margin-top:8px"><div class="err"></div></div>
       <div class="field"><label class="lbl" for="p_years">Years with them</label>
         <input type="number" id="p_years" name="prior_insurance.years_with_carrier" inputmode="numeric" min="0" max="60"><div class="err"></div></div>
       <div class="field"><label class="lbl" for="p_bi">Your current liability limits <span class="hint">(on your ID card or policy)</span></label>
@@ -277,15 +335,9 @@ nav.footer .back{flex:0 0 96px}
 
 <template id="driverTpl">
   <div class="card" data-driver>
-    <h3><span data-title>Driver</span><button type="button" class="btn-remove" data-remove>Remove</button></h3>
-    <div class="photo-row">
-      <label class="photo" data-photo="license_back"><input type="file" accept="image/*" capture="environment">
-        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><path d="M3 5v14M6 5v14M9 5v14M13 5v14M16 5v14M20 5v14"/></svg>
-        <strong>Back of license</strong><span>barcode side</span></label>
-      <label class="photo" data-photo="license_front"><input type="file" accept="image/*" capture="environment">
-        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="11" r="2"/><path d="M13 10h5M13 13h4M6 16h5"/></svg>
-        <strong>Front of license</strong><span>photo side</span></label>
-    </div>
+    <h3><button type="button" class="vtoggle" data-vtoggle aria-expanded="false"><span class="chev" aria-hidden="true">▾</span> <span data-title>Driver</span></button><button type="button" class="btn-remove" data-remove>Remove</button></h3>
+    <div class="dsub" data-dsub></div>
+    <div data-vbody>
     <div data-scanmsg></div>
     <div data-details>
       <div class="row" style="margin-top:14px">
@@ -307,16 +359,18 @@ nav.footer .back{flex:0 0 96px}
     <div class="field" data-maritalfield><label class="lbl">Marital status</label>
       <select data-f="marital_status"><option value="">Choose…</option><option value="single">Single</option>
         <option value="married">Married</option><option value="domestic_partner">Domestic partner</option>
-        <option value="divorced">Divorced</option><option value="separated">Separated</option><option value="widowed">Widowed</option></select><div class="err"></div></div>
+        <option value="divorced">Divorced</option><option value="separated">Separated</option><option value="widowed">Widowed</option></select>
+      <div class="hint" style="font-size:13px;margin-top:4px" data-spousehint></div><div class="err"></div></div>
     <div class="field"><label class="lbl">Age when first licensed</label>
       <input type="number" data-f="age_first_licensed" inputmode="numeric" min="16" max="55"><div class="err"></div>
       <div class="hint" style="font-size:13px;margin-top:4px" data-yearsnote>We assume 16. Change it if you got your license later.</div></div>
+    </div>
   </div>
 </template>
 
-<template id="vehicleTpl">
-  <div class="card" data-vehicle>
-    <h3><span data-title>Car</span><button type="button" class="btn-remove" data-remove>Remove</button></h3>
+<template id="vphotoTpl">
+  <div class="vphotos" data-vphotos>
+    <div class="lbl" data-vtitle>Car</div>
     <div class="photo-row">
       <label class="photo" data-photo="vin"><input type="file" accept="image/*" capture="environment">
         <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M6 9h12M6 13h8M6 9v0M7 16h1M9 16h1M11 16h2M14 16h1M16 16h2"/></svg>
@@ -326,32 +380,22 @@ nav.footer .back{flex:0 0 96px}
         <strong>License plate photo</strong><span>back of the car</span></label>
     </div>
     <div data-vinmsg></div>
-    <details class="vinguide" open>
-      <summary>Where do I find the VIN?</summary>
-      <p>The VIN is 17 letters and numbers. Look in one of these two places:</p>
-      <div class="vg-row">
-        <figure>
-          <img src="/img/vin-door.svg" alt="Driver's door open. The VIN sticker is on the post where the door latches, behind the driver's seat." loading="lazy">
-          <figcaption><strong>1. Driver's door frame (best)</strong> Open the driver's door and look at the post where the door latches, toward the back of the opening. The sticker there often has a barcode we can read.</figcaption>
-        </figure>
-        <figure>
-          <img src="/img/vin-windshield.svg" alt="Car seen from the front. The VIN plate is at the bottom corner of the windshield on your right, the driver's side." loading="lazy">
-          <figcaption><strong>2. Windshield, driver's side</strong> Stand in front of the car and look through the bottom corner of the windshield on the driver's side. That's on your right.</figcaption>
-        </figure>
-      </div>
-      <ul class="vg-tips">
-        <li>Wipe off any dirt first.</li>
-        <li>Avoid glare: tilt the phone a little, and don't use the flash through the windshield.</li>
-        <li>Get all 17 characters in the photo.</li>
-        <li>Can't find it? The VIN is also on your registration card and your insurance card. You can type it in below.</li>
-      </ul>
-    </details>
+    <div data-platemsg></div>
+  </div>
+</template>
+<template id="vehicleTpl">
+  <div class="card" data-vehicle>
+    <h3><button type="button" class="vtoggle" data-vtoggle aria-expanded="true"><span class="chev" aria-hidden="true">▾</span> <span data-title>Car</span> <span class="vsum" data-vsum></span></button><span class="hright"><label class="hfin"><input type="checkbox" data-finchk="own"> Owned</label><label class="hfin"><input type="checkbox" data-finchk="finance"> Financed</label><label class="hfin"><input type="checkbox" data-finchk="lease"> Leased</label></span></h3>
+    <div class="finrow" data-fin></div>
+    <div data-vbody>
+    <div class="vcompact hidden" data-vcompact><div data-vline1></div><div data-vline2></div></div>
     <div class="row" style="margin-top:14px">
       <div class="field" style="flex:1.4"><label class="lbl">Plate number</label><input type="text" data-f="plate_number" autocapitalize="characters" autocomplete="off" maxlength="10"><div class="err"></div></div>
       <div class="field"><label class="lbl">State</label><select data-f="plate_state" data-states data-optional></select><div class="err"></div></div>
     </div>
     <div class="field"><label class="lbl">VIN <span class="hint">(filled from the photo, or type it)</span></label>
       <input type="text" data-f="vin" autocapitalize="characters" autocomplete="off" maxlength="20"><div class="err"></div></div>
+    <div data-decodemsg></div>
     <div class="row">
       <div class="field" style="flex:.8"><label class="lbl">Year</label><input type="number" data-f="year" inputmode="numeric" min="1981"><div class="err"></div></div>
       <div class="field"><label class="lbl">Make</label><input type="text" data-f="make" list="makes" autocomplete="off"><div class="err"></div></div>
@@ -363,10 +407,7 @@ nav.footer .back{flex:0 0 96px}
         <option value="1_2_years">1-2 years</option><option value="3_4_years">3-4 years</option>
         <option value="5_plus_years">5 or more years</option><option value="unknown">Unknown</option></select>
       <div class="hint" style="font-size:13px;margin-top:4px">Estimated from the model year. Change it if you bought the car more recently.</div><div class="err"></div></div>
-    <div class="field"><label class="lbl">Is it paid off?</label>
-      <select data-f="ownership"><option value="">Choose…</option><option value="own">Paid off</option>
-        <option value="finance">Financed (making loan payments)</option><option value="lease">Leased</option></select><div class="err"></div></div>
-    <div class="field"><label class="lbl">Anti-theft device?</label>
+    <div class="field"><label class="lbl">Anti-theft device or connected car?</label>
       <select data-f="anti_theft"><option value="">Choose…</option><option value="yes">Yes</option><option value="no">No</option></select>
       <div class="hint" style="font-size:13px;margin-top:4px">Built-in tracking such as OnStar, FordPass Connect or Toyota Connected Services. Set from the model year (2023 or newer is Yes). Change it if that's not right for your car.</div><div class="err"></div></div>
     <div class="field"><label class="lbl">Main use</label>
@@ -376,6 +417,7 @@ nav.footer .back{flex:0 0 96px}
     <div class="field"><label class="lbl">Miles per year</label>
       <input type="number" data-f="annual_miles" inputmode="numeric" min="10000" max="100000" step="500"><div class="err"></div>
       <div class="hint" style="font-size:13px;margin-top:4px">We quote at least 10,000. Raise it if you drive more.</div></div>
+    </div>
   </div>
 </template>
 <datalist id="makes"><option>Toyota<option>Honda<option>Ford<option>Chevrolet<option>Nissan<option>Hyundai<option>Kia
@@ -394,7 +436,8 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 // lose answers. Photos stay in memory only.
 const blankDriver = () => ({first_name:"",last_name:"",date_of_birth:"",marital_status:"",relationship:"",
   license_number:"",license_state:"CA",age_first_licensed:"16",gender:"",clean_record:null,license_valid_3yr:null,sr22_required:null,_scanned:false});
-const blankVehicle = (own = "") => ({year:"",make:"",model:"",vin:"",plate_number:"",plate_state:"",ownership:own,primary_use:"commute",annual_miles:"10000",tenure:"",anti_theft:""});
+// Agency rule (Min, 2026-12-28): the paid-off question is not asked; every car is sent as owned.
+const blankVehicle = (own = "own") => ({year:"",make:"",model:"",vin:"",plate_number:"",plate_state:"",ownership:own,lienholder:"",primary_use:"commute",annual_miles:"10000",tenure:"",anti_theft:""});
 // Agency rule (Min, 2026-12-24): coverage starts today unless changed.
 const defaultEff = () => iso(new Date());
 function iso(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
@@ -411,11 +454,26 @@ let S = JSON.parse(sessionStorage.getItem("quoteIntake") || "null") || {
 };
 S.screen ||= {incidents: null, ownership: ""};
 S.other_claims ||= {any: null, items: []};
+S.vehicles.forEach(v => { if (!v.ownership) v.ownership = "own"; });
 if (!("license_valid" in S.screen)) S.screen.license_valid = null;
 if (!("sr22" in S.screen)) S.screen.sr22 = null;
+// Drafts saved before the confirm step must confirm again.
+if (!("confirm" in S.screen)) {
+  Object.assign(S.screen, {confirm: null, incidents: null, license_valid: null, sr22: null, family: null, ownership: ""});
+  S.drivers.forEach(d => Object.assign(d, {clean_record: null, license_valid_3yr: null, sr22_required: null}));
+}
 if (!("marital" in S.screen)) Object.assign(S.screen, {marital: "", family: null});
 const photos = {};   // "license_front_0" -> Blob
-const save = () => sessionStorage.setItem("quoteIntake", JSON.stringify(S));
+// Bumped whenever a photo is added, replaced or removed, so a scan that was
+// still running for an older photo doesn't fill anything in afterwards.
+const photoGen = {};
+const save = () => {
+  sessionStorage.setItem("quoteIntake", JSON.stringify(S));
+  // Keep a folded car's year/make/model summary current (photos can fill it).
+  document.querySelectorAll("[data-vehicle]").forEach(c => { const v = S.vehicles[c.dataset.index]; if (v) { carSummary(c, v); updateCompact(c, v); } });
+  document.querySelectorAll("[data-driver]").forEach(c => { const d = S.drivers[c.dataset.index]; if (d) driverTitle(c, d); });
+  toggleHousehold();
+};
 
 const get = (path) => path.split(".").reduce((o, k) => o == null ? o : o[k], S);
 function set(path, val){
@@ -436,6 +494,28 @@ $$("[data-radio]").forEach(box => {
     return `<label><input type="radio" name="${name}" value="${v}"><span>${t}</span></label>`; }).join("");
 });
 
+// Min (2026-12-29): current company is a dropdown of 25 large California auto
+// insurers, by brand customers know, plus "Other". Ranked from the California
+// Department of Insurance 2024 premium data (largest groups) and smaller
+// California auto carriers after that; shown in A-Z order so it's easy to find.
+const CA_CARRIERS = ["AAA (Auto Club of Southern California)", "AAA (CSAA, Northern California)", "Allstate",
+  "American Family / CONNECT", "Amica", "Bristol West", "California Casualty", "Chubb", "CSE Insurance",
+  "Dairyland", "Farmers", "Freeway Insurance", "GEICO", "Infinity / Kemper", "Liberty Mutual", "MAPFRE",
+  "Mercury", "National General", "Nationwide", "Progressive", "State Farm", "The Hartford", "Travelers",
+  "USAA", "W Insurance (Wawanesa)"];
+function syncCarrier(){
+  const sel = $("#p_carrier_sel"), inp = $("#p_carrier"), v = S.prior_insurance.carrier || "";
+  if (!sel.options.length) sel.innerHTML = `<option value="">Choose…</option>${CA_CARRIERS.map(n => `<option>${esc(n)}</option>`).join("")}<option value="__other">Other (type the name)</option>`;
+  const other = sel.value === "__other" || (v && !CA_CARRIERS.includes(v));
+  sel.value = other ? "__other" : v;
+  inp.classList.toggle("hidden", !other);
+}
+$("#p_carrier_sel").addEventListener("change", e => {
+  const inp = $("#p_carrier"), v = e.target.value;
+  inp.value = v === "__other" ? (CA_CARRIERS.includes(S.prior_insurance.carrier) ? "" : S.prior_insurance.carrier || "") : v;
+  inp.dispatchEvent(new Event("input", {bubbles: true}));
+  syncCarrier(); if (v === "__other") inp.focus();
+});
 function bindStatic(){
   $$("#form [name]").forEach(el => {
     const path = el.name; let v = get(path);
@@ -445,9 +525,9 @@ function bindStatic(){
     } else if (el.type === "checkbox") el.checked = !!v;
     else el.value = v ?? "";
   });
-  togglePrior(); toggleGarage(); renderPkgInfo();
+  togglePrior(); toggleGarage(); renderPkgInfo(); syncCarrier();
 }
-const BOOL_RADIOS = ["prior_insurance.currently_insured", "address.garaging_same_as_license", "screen.incidents", "screen.license_valid", "screen.sr22", "other_claims.any", "screen.family"];
+const BOOL_RADIOS = ["prior_insurance.currently_insured", "address.garaging_same_as_license", "screen.incidents", "screen.license_valid", "screen.sr22", "screen.confirm", "other_claims.any", "screen.family"];
 // Agency rule: garaging defaults to the main driver's license address and
 // the user confirms it. Without a license address they just type it.
 function toggleGarage(){
@@ -476,10 +556,7 @@ $("#form").addEventListener("input", e => {
     S.drivers.forEach(d => d.clean_record = !v); save();
     if (v) showErrors({"screen.incidents": NOT_CLEAN});
   }
-  if (el.name === "other_claims.any") {
-    if (v && !S.other_claims.items.length) S.other_claims.items.push(blankClaim());
-    save(); renderClaims(); return;
-  }
+  if (el.name === "screen.confirm") { applyConfirm(v); return; }
   if (el.name === "screen.marital") { S.screen._maritalTouched = true; applyMarital(v); return; }
   if (el.name === "screen.family" && v === false) showErrors({"screen.family": NOT_FAMILY});
   if (el.name === "screen.sr22") {
@@ -529,9 +606,27 @@ function renderList(kind){
     card.dataset.index = i;
     $("[data-title]", card).textContent = kind === "drivers"
       ? (i === 0 ? "You (main driver)" : `Driver ${i + 1}`) : `Car ${i + 1}`;
-    $("[data-remove]", card).classList.toggle("hidden", list.length === 1);
-    $("[data-remove]", card).onclick = () => { removeItem(kind, i); };
-    if (kind === "drivers" && i === 0) { $("[data-relfield]", card).remove(); $("[data-maritalfield]", card).remove(); }
+    const rmBtn = $("[data-remove]", card);
+    if (rmBtn) { rmBtn.classList.toggle("hidden", list.length === 1); rmBtn.onclick = () => { removeItem(kind, i); }; }
+    if (kind === "drivers") {
+      // Min (2026-12-29): driver details fold, and start folded.
+      const setFold = c => { item._collapsed = c; card.classList.toggle("collapsed", c); $("[data-vtoggle]", card).setAttribute("aria-expanded", String(!c)); };
+      $("[data-vtoggle]", card).onclick = () => { setFold(!item._collapsed); save(); };
+      setFold(item._collapsed ?? true);
+      driverTitle(card, item);
+    }
+    if (kind === "vehicles") {
+      // Min (2026-12-28): each car's details can be folded away.
+      const setFold = c => { item._collapsed = c; card.classList.toggle("collapsed", c); $("[data-vtoggle]", card).setAttribute("aria-expanded", String(!c)); carSummary(card, item); };
+      $("[data-vtoggle]", card).onclick = () => { setFold(!item._collapsed); save(); };
+      setFold(!!item._collapsed);
+      updateCompact(card, item);
+    }
+    // Min (2026-12-28): "Add another car" sits right after the newest car's photos
+    // and adds the next car with its own VIN and plate photo places.
+    // Min (2026-12-29): marital status is asked in every driver's card,
+    // like age first licensed. Driver 1's answer drives the spouse defaults.
+    if (kind === "drivers" && i === 0) $("[data-relfield]", card).remove();
     $$("select[data-states]", card).forEach(fillStates);
     $$("[data-f]", card).forEach(el => {
       const f = el.dataset.f;
@@ -545,11 +640,12 @@ function renderList(kind){
         item[f] = v; save(); clearErr(el); el.closest(".field").classList.remove("prefilled");
         if (f === "clean_record" && v === false) showErrors({[`drivers.${i}.clean_record`]: NOT_CLEAN});
         if (kind === "drivers") updateYearsNote(card, item);
-        if (f === "vin") item._vin_source = "";
+        if (f === "vin") { item._vin_source = ""; decodeVin(i); }
         if (f === "tenure") item._tenureTouched = true;
         if (f === "relationship") { item._relTouched = true; $("[data-relhint]", card) && ($("[data-relhint]", card).textContent = ""); }
         if (kind === "drivers" && f === "date_of_birth") { if (i === 0) S.drivers.forEach((_, j) => suggestRelationship(j)); else suggestRelationship(i); }
         if (f === "anti_theft") item._antiTouched = true;
+        if (kind === "drivers" && i === 0 && f === "marital_status") { S.screen.marital = v; S.screen._maritalTouched = true; applyMarital(v); return; }
         if (f === "year" && !item._antiTouched) {
           // Agency rule (Min, 2026-12-24): 2023 or newer starts on Yes, older on No.
           const n = Number(v); item.anti_theft = String(v).length === 4 && n ? (n >= 2023 ? "yes" : "no") : ""; save();
@@ -561,12 +657,146 @@ function renderList(kind){
         }
       });
     });
-    $$("[data-photo]", card).forEach(ph => setupPhoto(ph, kind, i));
     if (kind === "drivers") updateYearsNote(card, item);
     box.append(card);
   });
-  $(kind === "drivers" ? "#addDriver" : "#addVehicle").classList.toggle("hidden", list.length >= MAX);
+  if (kind === "drivers") { renderLicSlots(); updateSpouseHint(); }
+  if (kind === "vehicles") { renderVehPhotos(); renderFin(); }
 }
+// Min (2026-12-29): plate, state, VIN, year, make and model read from the
+// photos (or looked up from the VIN) show as two compact lines the customer
+// can't change: "2023 Tesla Model 3  5YJ3E1EA0PF573272" and "CA-9GOY821".
+// To fix a wrong read, they remove the photo, which clears it and shows the
+// boxes again. Anything not read from a photo stays a box they type in.
+function carLocked(v, i){
+  const pf = v._plate_filled || {}, dec = v._decoded || {};
+  // Locked only while the photo it came from is still here (photos are not
+  // kept across a reload), so the customer can always fix a wrong value.
+  const L = {vin: !!v.vin && v._vin_filled === v.vin && !!photos[`vin_${i}`]};
+  ["plate_number", "plate_state"].forEach(k => L[k] = !!v[k] && pf[k] === v[k] && !!photos[`plate_${i}`]);
+  ["year", "make", "model"].forEach(k => L[k] = !!v[k] && String(dec[k] ?? "") === String(v[k]));
+  return L;
+}
+function updateCompact(card, v){
+  const L = carLocked(v, +card.dataset.index);
+  Object.entries(L).forEach(([k, on]) => { const el = $(`[data-f="${k}"]`, card); if (el) el.closest(".field").classList.toggle("locked", on); });
+  // Min (2026-12-29): the car's title is "1. 2023 Tesla Model 3", then the
+  // VIN, then state-plate, on one line that wraps on narrow screens.
+  const n = +card.dataset.index + 1, name = [v.year, v.make, v.model].filter(Boolean).map(esc).join(" ");
+  const plate = [v.plate_state, v.plate_number].filter(Boolean).map(esc).join("-");
+  $("[data-title]", card).innerHTML = (name ? `${n}. ${name}` : `Car ${n}`)
+    + (v.vin ? ` <span class="vin">${esc(v.vin)}</span>` : "") + (v.plate_number ? ` <span class="tplate">${plate}</span>` : "");
+  $("[data-vcompact]", card).classList.add("hidden");
+  // Min (2026-12-29): before any car photo, the step shows only the VIN guide
+  // and the photo places; a car's details appear once it has something.
+  card.classList.toggle("hidden", carEmpty(+card.dataset.index) && !v._typed);
+  // Nothing to check when year, make and model are shown read-only.
+  $("[data-decodemsg]", card).classList.toggle("hidden", L.year && L.make && L.model);
+}
+// Min (2026-12-29): "Primary Named Insured: First Last" instead of
+// "You (main driver)"; other drivers show "Driver 2: First Last".
+// Min (2026-12-29): no marital status box until a license photo is in (or a
+// driver's name has been typed).
+function toggleHousehold(){
+  const any = Object.keys(photos).some(k => k.startsWith("license_front_")) || S.drivers.some(d => d.first_name || d.last_name || d._typed);
+  return any;
+}
+function driverTitle(card, d){
+  const i = +card.dataset.index, name = [d.first_name, d.last_name].filter(Boolean).join(" ");
+  $("[data-title]", card).textContent = (i === 0 ? "Primary Named Insured" : `Driver ${i + 1}`) + (name ? `: ${name}` : "");
+  // Min (2026-12-29): one line under the name, e.g.
+  // "Gender: Female;  DOB: 01/15/1980;  License: CA A1234567". Details read
+  // from the license photo can't be edited (remove the photo to change them);
+  // anything not read stays a box to type in.
+  const f = d._filled || {}, hasPhoto = !!photos[`license_front_${i}`];
+  ["first_name", "last_name", "gender", "date_of_birth", "license_number", "license_state"].forEach(k => {
+    const el = $(`[data-f="${k}"]`, card);
+    if (el) el.closest(".field").classList.toggle("locked", hasPhoto && !!d[k] && f[k] === d[k]);
+  });
+  const dob = /^\d{4}-\d{2}-\d{2}$/.test(d.date_of_birth || "") ? `${d.date_of_birth.slice(5, 7)}/${d.date_of_birth.slice(8)}/${d.date_of_birth.slice(0, 4)}` : "";
+  const parts = [];
+  if (d.gender) parts.push(`Gender: ${d.gender === "male" ? "Male" : d.gender === "female" ? "Female" : esc(d.gender)}`);
+  if (dob) parts.push(`DOB: ${dob}`);
+  if (d.license_number) parts.push(`License: ${esc(d.license_state || "")} ${esc(d.license_number)}`);
+  $("[data-dsub]", card).innerHTML = parts.join(";&nbsp; ");
+  // Min (2026-12-29): a driver's card stays hidden until their license photo
+  // is in (or they chose to type, or a name was typed).
+  card.classList.toggle("hidden", !hasPhoto && !d.first_name && !d.last_name && !d._typed);
+}
+function carSummary(card, v){
+  const t = [v.year, v.make, v.model].filter(Boolean).join(" ");
+  $("[data-vsum]", card).textContent = "";  // the title now names the car
+}
+// Auto loan and lease companies offered as lienholders on the Vehicles step.
+// Min (2026-12-28) asked for the top 100. No public ranking lists 100, so this
+// is a hand-picked list of large U.S. lenders and lessors: carmaker finance
+// companies, national banks, auto finance companies, and big credit unions
+// (California ones especially). "Other" lets the customer type any name.
+const LIENHOLDERS = [
+  "Acura Financial Services", "Alliant Credit Union", "Ally Financial", "America First Credit Union",
+  "American Credit Acceptance", "American Honda Finance", "Audi Financial Services", "Bank of America",
+  "BECU", "Bethpage Federal Credit Union", "BMO Bank", "BMW Financial Services",
+  "Bridgecrest (Carvana, DriveTime)", "Cal Coast Credit Union", "Capital One Auto Finance", "CarMax Auto Finance",
+  "Chase Auto", "Chevron Federal Credit Union", "Chrysler Capital", "Citizens Bank",
+  "Consumer Portfolio Services (CPS)", "Credit Acceptance", "Delta Community Credit Union", "Digital Federal Credit Union (DCU)",
+  "Exeter Finance", "Fifth Third Bank", "First Tech Federal Credit Union", "Flagship Credit Acceptance",
+  "Ford Credit", "Genesis Finance", "Global Lending Services (GLS)", "GM Financial",
+  "Golden 1 Credit Union", "Honda Financial Services", "Huntington National Bank", "Hyundai Motor Finance",
+  "INFINITI Financial Services", "Jaguar Land Rover Financial Group", "KeyBank", "Kia Finance",
+  "Kinecta Federal Credit Union", "LA Financial Federal Credit Union", "Lake Michigan Credit Union", "Langley Federal Credit Union",
+  "Lexus Financial Services", "LightStream", "Lincoln Automotive Financial Services", "Lobel Financial",
+  "Logix Federal Credit Union", "Lucid Financial Services", "M&T Bank", "Mazda Financial Services",
+  "Mechanics Bank", "Mercedes-Benz Financial Services", "MINI Financial Services", "Mission Federal Credit Union",
+  "Mitsubishi Motors Financial Services", "Mountain America Credit Union", "Navy Federal Credit Union", "Nissan Motor Acceptance Company (NMAC)",
+  "Orange County's Credit Union", "Patelco Credit Union", "PenFed Credit Union", "PNC Bank",
+  "Porsche Financial Services", "Premier America Credit Union", "Prestige Financial Services", "Provident Credit Union",
+  "Redwood Credit Union", "Regions Bank", "San Diego County Credit Union", "Santander Consumer USA",
+  "SchoolsFirst Federal Credit Union", "Security Service Federal Credit Union", "Star One Credit Union", "Stellantis Financial Services",
+  "Subaru Motors Finance", "Suncoast Credit Union", "TD Auto Finance", "Teachers Federal Credit Union",
+  "Tesla Finance", "Toyota Financial Services", "Travis Credit Union", "Truist",
+  "U.S. Bank", "United Auto Credit", "USAA", "Veros Credit",
+  "Volkswagen Credit", "Volvo Car Financial Services", "VyStar Credit Union", "Wells Fargo Auto",
+  "Wescom Financial", "Western Funding", "Westlake Financial", "Wilshire Consumer Credit",
+  "World Omni Financial", "Arvest Bank", "First Investors Financial Services", "Lendbuzz",
+];
+// Min (2026-12-28): inside each car, after year/make/model, a "Financed or
+// leased" checkbox opens the loan/lease choice and the lienholder.
+function renderFin(){
+  S.vehicles.forEach((v, i) => {
+    const row = $(`[data-vehicle][data-index="${i}"] [data-fin]`); if (!row) return;
+    const on = v.ownership === "finance" || v.ownership === "lease";
+    const known = LIENHOLDERS.includes(v.lienholder);
+    row.innerHTML = `
+      <div class="finmore${on ? "" : " hidden"}">
+        <div class="field"><label class="lbl" for="vehicles_${i}_lienholder">Lienholder (the loan or lease company)</label>
+          <select id="vehicles_${i}_lienholder"><option value="">Choose…</option>${LIENHOLDERS.map(n => `<option${n === v.lienholder ? " selected" : ""}>${esc(n)}</option>`).join("")}<option value="__other"${v.lienholder && !known ? " selected" : ""}>Other (type the name)</option></select>
+          <input type="text" class="${v.lienholder && !known ? "" : "hidden"}" data-other maxlength="80" placeholder="Company name" value="${v.lienholder && !known ? esc(v.lienholder) : ""}" style="margin-top:8px"><div class="err"></div></div>
+      </div>`;
+    // Min (2026-12-29): separate Financed and Leased boxes (only one can be
+    // ticked) sharing one lienholder choice.
+    const card = row.closest("[data-vehicle]");
+    $$("[data-finchk]", card).forEach(chk => {
+      chk.checked = v.ownership === chk.dataset.finchk;
+      // Min (2026-12-29): Owned (ticked by default), Financed, Leased; one at a time.
+      chk.onchange = () => { v.ownership = chk.checked ? chk.dataset.finchk : "own"; if (v.ownership === "own") v.lienholder = "";
+        save(); renderFin(); renderPkgInfo(); };
+    });
+    const sel = $("select", row), other = $("[data-other]", row);
+    sel.onchange = () => { clearErr(sel); if (sel.value === "__other") { v.lienholder = ""; other.classList.remove("hidden"); other.focus(); } else { v.lienholder = sel.value; other.classList.add("hidden"); other.value = ""; } save(); };
+    other.oninput = () => { v.lienholder = other.value.trim(); clearErr(other); save(); };
+  });
+}
+function renderVehPhotos(){
+  const box = $("#vehPhotos"); box.innerHTML = "";
+  S.vehicles.forEach((_, i) => {
+    const g = $("#vphotoTpl").content.firstElementChild.cloneNode(true);
+    g.dataset.index = i; $("[data-vtitle]", g).textContent = `Car ${i + 1}`;
+    box.append(g);
+    $$("[data-photo]", g).forEach(ph => setupPhoto(ph, "vehicles", i));
+  });
+  $("#addVehicle").parentElement.classList.toggle("hidden", S.vehicles.length >= MAX);
+}
+const vph = i => $(`[data-vphotos][data-index="${i}"]`);
 // Agency rule: assume first licensed at 16 (can be raised to 55); years
 // licensed = current age minus that.
 function ageOn(dob){
@@ -618,11 +848,12 @@ function autoMarital(){
   let m = n === 1 ? "single" : n === 2 ? "married" : S.screen.marital;
   if (n === 2 && r1 && r1 !== "spouse") m = "";
   if (m === S.screen.marital) return;
-  S.screen.marital = m; $("#screen_marital").value = m; applyMarital(m);
+  S.screen.marital = m; applyMarital(m);
 }
 function updateSpouseHint(){
-  $("#spouseHint").textContent = isMarried(S.screen.marital)
-    ? "Your spouse or partner needs to be one of the drivers above, with their license. " + NO_SPOUSE_LICENSE : "";
+  const h = $(`[data-driver][data-index="0"] [data-spousehint]`); if (!h) return;
+  h.textContent = isMarried(S.screen.marital)
+    ? "Your spouse or partner needs to be one of the drivers, with their license photo above. " + NO_SPOUSE_LICENSE : "";
 }
 // With more than two drivers, guess each one's relationship from the birth
 // dates (16+ years younger = child, 16+ years older = parent). The customer
@@ -638,9 +869,31 @@ function suggestRelationship(i){
   const el = $(`[data-f="relationship"]`, card); el.value = guess; clearErr(el);
   $("[data-relhint]", card).textContent = "Guessed from the birth dates. Please check it.";
 }
+// Min (2026-12-28): the screening answers are fixed; the customer confirms or
+// denies them all. Only Confirm sets them, for every driver.
+const SCREEN_WORDING = [...document.querySelectorAll("#screenCard .qa")].map(r =>
+  ({question: r.querySelector(".q").firstChild.textContent.trim(), answer: r.querySelector(".fixed").textContent.replace("✓", "").trim()}));
+const DENIED = "Sorry, we can't quote this online. Please call us at (800) 888-8424 and we'll help.";
+function applyConfirm(ok){
+  S.screen.confirm = ok;
+  Object.assign(S.screen, ok ? {incidents: false, license_valid: true, sr22: false, family: true, confirmed_at: new Date().toISOString()}
+                             : {incidents: null, license_valid: null, sr22: null, family: null, confirmed_at: ""});
+  S.drivers.forEach(d => Object.assign(d, {clean_record: ok ? true : null, license_valid_3yr: ok ? true : null, sr22_required: ok ? false : null}));
+  save();
+  if (!ok) showErrors({"screen.confirm": DENIED});
+}
 const NOT_SR22 = "Sorry, right now we can't quote drivers who need an SR-22 filing.";
 const NOT_VALID = "Sorry, we can only quote drivers whose license has been valid, with no expiration, suspension or revocation, for the last 3 years.";
 const NOT_CLEAN = "Sorry, we can only quote drivers with no accidents, tickets or DUIs in the last 3 years right now.";
+// A car with no photo and nothing read or typed yet.
+function carEmpty(i){
+  const v = S.vehicles[i];
+  return !!v && !photos[`vin_${i}`] && !photos[`plate_${i}`] && !v.vin && !v.year && !v.make && !v.model && !v.plate_number && v.ownership === "own";
+}
+const carIsBlank = i => i > 0 && carEmpty(i);
+function dropBlankCars(){
+  for (let i = S.vehicles.length - 1; i > 0; i--) if (carIsBlank(i)) removeItem("vehicles", i);
+}
 function removeItem(kind, i){
   S[kind].splice(i, 1);
   // Re-key photos so indexes stay aligned with the list.
@@ -648,30 +901,182 @@ function removeItem(kind, i){
   prefixes.forEach(p => { for (let j = i; j < MAX; j++) { if (photos[p + (j + 1)]) photos[p + j] = photos[p + (j + 1)]; else delete photos[p + j]; } });
   save(); renderList(kind); if (kind === "drivers") autoMarital();
 }
-$("#addDriver").onclick = () => { S.drivers.push({...blankDriver(), clean_record: S.screen.incidents == null ? null : !S.screen.incidents, license_valid_3yr: S.screen.license_valid, sr22_required: S.screen.sr22}); save(); renderList("drivers"); autoMarital(); $$("[data-driver]").at(-1).scrollIntoView({behavior:"smooth"}); };
-$("#addVehicle").onclick = () => { S.vehicles.push(blankVehicle(S.screen.ownership)); save(); renderList("vehicles"); $$("[data-vehicle]").at(-1).scrollIntoView({behavior:"smooth"}); };
+const newDriver = () => ({...blankDriver(), clean_record: S.screen.incidents == null ? null : !S.screen.incidents,
+  license_valid_3yr: S.screen.license_valid, sr22_required: S.screen.sr22});
+// Min (2026-12-28): front of the license only. Two photo places up top (you,
+// and a second driver if any); "Add more driver's license" adds another.
+// Min (2026-12-29): no "add a driver by typing" link; drivers come from photos.
+// The second place is optional: only a photo there creates driver 2.
+function licTitle(i){ return i === 0 ? "Your license" : i === 1 ? "Second driver's license (if any)" : `Driver ${i + 1}'s license`; }
+function renderLicSlots(){
+  const box = $("#licSlots"); box.innerHTML = "";
+  const n = Math.min(MAX, Math.max(2, S.drivers.length, S._licSlots || 0));
+  S._licSlots = n;
+  for (let i = 0; i < n; i++) {
+    const ph = document.createElement("label");
+    ph.className = "photo"; ph.dataset.photo = "license_front"; ph.dataset.lic = i;
+    ph.innerHTML = `<input type="file" accept="image/*" capture="environment">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="11" r="2"/><path d="M13 10h5M13 13h4M6 16h5"/></svg>
+      <strong>${esc(licTitle(i))}</strong><span>front of the license</span>`;
+    box.append(ph); setupPhoto(ph, "drivers", i);
+    if (i >= 2 && i >= S.drivers.length) {
+      // An extra place that's still empty can be taken away again.
+      const rm = document.createElement("button"); rm.type = "button"; rm.className = "rm rm-x"; rm.textContent = "✕";
+      rm.setAttribute("aria-label", "Remove this empty license place");
+      rm.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); S._licSlots = n - 1; save(); renderLicSlots(); });
+      ph.append(rm);
+    }
+  }
+  $("#licLimit").textContent = "";
+}
+// Each press adds one more empty place for another driver's license; the
+// button stays. Empty places don't create drivers or block Continue.
+$("#addLicense").onclick = () => {
+  const n = Math.max(2, S.drivers.length, S._licSlots || 0);
+  if (n >= MAX) { $("#licLimit").textContent = `You can add up to ${MAX} drivers here. For more, please call us at (800) 888-8424.`; return; }
+  S._licSlots = n + 1; save(); renderLicSlots(); $(`[data-lic="${n}"]`).scrollIntoView({behavior:"smooth", block:"center"});
+};
+$("#addTyped").onclick = () => {
+  if (S.drivers.length >= MAX) { $("#licLimit").textContent = `You can add up to ${MAX} drivers here. For more, please call us at (800) 888-8424.`; return; }
+  // Use the first driver not shown yet (usually the primary named insured).
+  let i = S.drivers.findIndex((d, j) => !photos[`license_front_${j}`] && !d.first_name && !d.last_name && !d._typed);
+  if (i < 0) { S.drivers.push(newDriver()); i = S.drivers.length - 1; }
+  Object.assign(S.drivers[i], {_collapsed: false, _typed: true}); /* typed, so open */
+  save(); renderList("drivers"); autoMarital(); toggleHousehold();
+  $(`[data-driver][data-index="${i}"]`).scrollIntoView({behavior:"smooth"});
+};
+$("#addCarTyped").onclick = () => {
+  let i = S.vehicles.findIndex((v, j) => carEmpty(j) && !v._typed);
+  if (i < 0) { if (S.vehicles.length >= MAX) return; S.vehicles.push(blankVehicle()); i = S.vehicles.length - 1; }
+  S.vehicles[i]._typed = true; save(); renderList("vehicles");
+  $(`[data-vehicle][data-index="${i}"]`).scrollIntoView({behavior: "smooth", block: "start"});
+};
+function addVehicle(){ S.vehicles.push(blankVehicle()); save(); renderList("vehicles"); vph(S.vehicles.length - 1).scrollIntoView({behavior:"smooth", block:"center"}); }
+$("#addVehicle").onclick = addVehicle;
 
 // ─── Photos ────────────────────────────────────────────────────────────────
-function setupPhoto(ph, kind, i){
-  const key = `${ph.dataset.photo}_${i}`, input = $("input", ph);
-  if (photos[key]) showThumb(ph, photos[key]);
-  input.addEventListener("change", async () => {
-    const file = input.files[0]; if (!file) return;
-    ph.setAttribute("aria-busy", "true");
-    let barcode = "";
-    if (ph.dataset.photo === "license_back") barcode = await detectBarcode(file, ["pdf417"]);
-    if (ph.dataset.photo === "vin") barcode = await detectBarcode(file, ["code_39", "code_128", "data_matrix", "qr_code"]);
-    const blob = await shrink(file);
-    photos[key] = blob; showThumb(ph, blob); ph.removeAttribute("aria-busy");
-    if (kind === "drivers") scanLicense(i, ph.dataset.photo, barcode);
-    if (ph.dataset.photo === "vin") scanVin(i, barcode);
+// Min (2026-12-29) pasted photos on a Mac: let a photo be dropped on a place,
+// or pasted into the place last clicked or pointed at (else the first empty
+// place on this step).
+let lastPlace = null;
+function feedPlace(ph, file){
+  const input = $("input[type=file]", ph); if (!input || !file) return;
+  const dt = new DataTransfer(); dt.items.add(file); input.files = dt.files;
+  input.dispatchEvent(new Event("change"));
+}
+function wirePlace(ph){
+  ph.addEventListener("pointerenter", () => lastPlace = ph);
+  ph.addEventListener("click", () => lastPlace = ph);
+  ph.addEventListener("dragover", e => { e.preventDefault(); ph.classList.add("drop"); });
+  ph.addEventListener("dragleave", () => ph.classList.remove("drop"));
+  ph.addEventListener("drop", e => {
+    e.preventDefault(); ph.classList.remove("drop");
+    const f = [...(e.dataTransfer?.files || [])].find(x => x.type.startsWith("image/")); if (f) feedPlace(ph, f);
   });
 }
-function showThumb(ph, blob){
-  $("img", ph)?.remove(); $(".tag", ph)?.remove();
+document.addEventListener("paste", e => {
+  const f = [...(e.clipboardData?.files || [])].find(x => x.type.startsWith("image/"));
+  if (!f) return;
+  const step = $("section.step.active"); if (!step) return;
+  const places = $$("label.photo", step).filter(p => p.offsetParent);
+  const ph = (lastPlace && lastPlace.isConnected && places.includes(lastPlace) && !lastPlace.classList.contains("has-img"))
+    ? lastPlace : places.find(p => !p.classList.contains("has-img"));
+  if (!ph) return;
+  e.preventDefault(); feedPlace(ph, f);
+});
+function setupPhoto(ph, kind, i){
+  wirePlace(ph);
+  // (ph is reassigned if the driver list re-renders under it)
+  let key = `${ph.dataset.photo}_${i}`; const input = $("input", ph);
+  if (photos[key]) showThumb(ph, photos[key], kind, i);
+  input.addEventListener("change", async () => {
+    const file = input.files[0]; if (!file) return;
+    input.value = "";  // so picking the same file again still fires "change"
+    if (kind === "drivers" && i >= S.drivers.length) {
+      // A photo in an empty place adds the next driver (empty places stay last).
+      i = S.drivers.length; key = `license_front_${i}`;
+      S.drivers.push(newDriver());
+      save(); renderList("drivers"); autoMarital(); ph = $(`[data-lic="${i}"]`);
+    }
+    const gen = photoGen[key] = (photoGen[key] || 0) + 1;
+    ph.setAttribute("aria-busy", "true");
+    let barcode = "";
+    if (ph.dataset.photo === "vin") barcode = await detectBarcode(file, ["code_39", "code_128", "data_matrix", "qr_code"]);
+    const blob = await shrink(file);
+    ph.removeAttribute("aria-busy");
+    if (photoGen[key] !== gen) return;  // removed or replaced meanwhile
+    if (kind === "drivers") ph = $(`[data-lic="${i}"]`) || ph;
+    photos[key] = blob; showThumb(ph, blob, kind, i); if (kind === "vehicles") save(); else { toggleHousehold(); const dc = $(`[data-driver][data-index="${i}"]`); if (dc && S.drivers[i]) driverTitle(dc, S.drivers[i]); }  // shows the car's details / marital status
+    if (kind === "drivers") scanLicense(i);
+    if (ph.dataset.photo === "vin") scanVin(i, barcode);
+    if (ph.dataset.photo === "plate") scanPlate(i);
+  });
+}
+function showThumb(ph, blob, kind, i){
+  clearThumb(ph);
   const img = new Image(); img.src = URL.createObjectURL(blob); img.alt = "";
-  const tag = document.createElement("span"); tag.className = "tag"; tag.textContent = "Retake";
-  ph.append(img, tag); ph.classList.add("has-img");
+  const tag = document.createElement("span"); tag.className = "tag"; tag.textContent = "Tap to retake";
+  const rm = document.createElement("button"); rm.type = "button"; rm.className = "rm"; rm.textContent = "Remove";
+  rm.setAttribute("aria-label", `Remove ${$("strong", ph).textContent.toLowerCase()}`);
+  rm.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); removePhoto(kind, i, ph.dataset.photo); });
+  ph.append(img, tag, rm); ph.classList.add("has-img");
+}
+function clearThumb(ph){
+  const img = $("img", ph); if (img) { URL.revokeObjectURL(img.src); img.remove(); }
+  $(".tag", ph)?.remove(); $(".rm", ph)?.remove(); ph.classList.remove("has-img");
+}
+// Min (2026-12-28): every photo can be removed and added again. Removing a
+// photo also clears the details read from it, unless the customer has since
+// typed or corrected them, so one person's details can't linger.
+function removePhoto(kind, i, slot){
+  const key = `${slot}_${i}`, card = $(`[data-${kind === "drivers" ? "driver" : "vehicle"}][data-index="${i}"]`);
+  photoGen[key] = (photoGen[key] || 0) + 1; delete photos[key];
+  const ph = kind === "drivers" ? $(`[data-lic="${i}"]`) : $(`[data-photo="${slot}"]`, vph(i));
+  if (ph) clearThumb(ph);
+  if (kind === "drivers") {
+    const d = S.drivers[i];
+    if (!d) return;
+    clearLicenseFill(card, i);
+    $("[data-scanmsg]", card).innerHTML = ""; mirrorLicMsg(i, "");
+    // A driver added by a photo goes away with it, unless details were typed.
+    const typed = ["first_name", "last_name", "date_of_birth", "license_number"].some(k => d[k]);
+    if (i > 0 && !typed) { removeItem("drivers", i); return; }
+  } else if (slot === "vin") {
+    const v = S.vehicles[i];
+    if (v._vin_filled && v.vin === v._vin_filled) {
+      v.vin = ""; const el = $(`[data-f="vin"]`, card); el.value = ""; el.closest(".field").classList.remove("prefilled");
+      clearDecoded(card, i);
+    }
+    v._vin_filled = ""; v._vin_source = "";
+    $("[data-vinmsg]", vph(i)).innerHTML = "";
+  } else if (slot === "plate") {
+    const v = S.vehicles[i], filled = v._plate_filled || {};
+    Object.entries(filled).forEach(([k, val]) => {
+      if (v[k] !== val) return;  // the customer changed it, so keep theirs
+      v[k] = "";
+      const el = $(`[data-f="${k}"]`, card); if (el) { el.value = v[k]; el.closest(".field").classList.remove("prefilled"); }
+    });
+    v._plate_filled = {};
+    $("[data-platemsg]", vph(i)).innerHTML = "";
+  }
+  save();
+  if (kind === "vehicles" && i > 1 && carIsBlank(i)) removeItem("vehicles", i);
+}
+function clearLicenseFill(card, i){
+  const d = S.drivers[i], filled = d._filled || {};
+  Object.entries(filled).forEach(([k, val]) => {
+    if (d[k] !== val) return;  // the customer changed it, so keep theirs
+    d[k] = k === "license_state" ? "CA" : "";
+    const el = $(`[data-f="${k}"]`, card); if (el) { el.value = d[k]; el.closest(".field").classList.remove("prefilled"); }
+  });
+  d._filled = {}; d._scanPhotos = []; d._scanned = false; d._license_expires = ""; d._license_issued = "";
+  updateYearsNote(card, d);
+  if (i === 0 && S._licenseAddr) {
+    const la = S._licenseAddr, a = S.address;
+    if (a.street === la.street && a.city === la.city && a.zip === la.zip)
+      Object.assign(a, {street: "", unit: "", city: "", zip: "", garaging_same_as_license: null});
+    S._licenseAddr = null; bindStatic();
+  }
 }
 // Resize to at most 2000px on the long side, JPEG. Keeps uploads small on
 // cellular. If the browser can't decode the format (e.g. HEIC outside Safari),
@@ -701,44 +1106,125 @@ async function detectBarcode(file, wanted){
 }
 
 async function scanVin(i, barcode){
-  const card = $(`[data-vehicle][data-index="${i}"]`), msg = $("[data-vinmsg]", card), v = S.vehicles[i];
+  let card = $(`[data-vehicle][data-index="${i}"]`), msg = $("[data-vinmsg]", vph(i)), v = S.vehicles[i];
   msg.innerHTML = `<div class="notice busy">Reading the VIN…</div>`;
   const fd = new FormData();
   if (barcode) fd.append("barcode", barcode);
   fd.append("photo", photos[`vin_${i}`], "vin.jpg");
+  const gen = photoGen[`vin_${i}`];
   let res;
   try { res = await (await fetch("/api/vin-scan", {method: "POST", body: fd})).json(); }
-  catch { msg.innerHTML = `<div class="notice warn">Couldn't reach the server. You can type the VIN below.</div>`; return; }
+  catch { if (photoGen[`vin_${i}`] === gen) msg.innerHTML = `<div class="notice warn">Couldn't reach the server. You can type the VIN below.</div>`; return; }
+  if (photoGen[`vin_${i}`] !== gen) return;  // photo removed or replaced meanwhile
+  card = $(`[data-vehicle][data-index="${i}"]`); msg = $("[data-vinmsg]", vph(i));  // may have re-rendered
   if (!res.vin) { msg.innerHTML = res.warnings.map(w => `<div class="notice warn">${esc(w)}</div>`).join(""); return; }
-  v.vin = res.vin; v._vin_source = res.source; save();
+  v.vin = res.vin; v._vin_source = res.source; v._vin_filled = res.vin; save(); decodeVin(i);
   const el = $(`[data-f="vin"]`, card); el.value = res.vin; clearErr(el); el.closest(".field").classList.add("prefilled");
   msg.innerHTML = [`<div class="notice ok">VIN read from the ${res.source === "barcode" ? "barcode" : "photo"}. Please check it.</div>`]
     .concat(res.warnings.map(w => `<div class="notice warn">${esc(w)}</div>`)).join("");
 }
 
-async function scanLicense(i, side, barcode){
-  const card = $(`[data-driver][data-index="${i}"]`), msg = $("[data-scanmsg]", card);
-  const d = S.drivers[i];
-  const back = photos[`license_back_${i}`], front = photos[`license_front_${i}`];
-  // Only rescan when it can add something: a new back photo, or a front
-  // photo when the back hasn't given us the details yet.
-  if (side === "license_front" && d._scanned === "barcode") return;
+// Min (2026-12-28): year, make and model come from the VIN (NHTSA's decoder,
+// via our server). Runs for a typed VIN too once the check digit passes.
+// Never overwrites what the customer typed; says so if it doesn't match.
+const VIN_W = [8,7,6,5,4,3,2,10,0,9,8,7,6,5,4,3,2];
+const VIN_T = c => /\d/.test(c) ? +c : "ABCDEFGH".includes(c) ? "ABCDEFGH".indexOf(c) + 1
+  : "JKLMN".includes(c) ? "JKLMN".indexOf(c) + 1 : c === "P" ? 7 : c === "R" ? 9 : "STUVWXYZ".indexOf(c) + 2;
+function vinOk(v){
+  if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(v)) return false;
+  const r = [...v].reduce((s, c, k) => s + VIN_T(c) * VIN_W[k], 0) % 11;
+  return v[8] === (r === 10 ? "X" : String(r));
+}
+async function decodeVin(i){
+  const v = S.vehicles[i], vin = v.vin;
+  if (!vinOk(vin) || v._decodedVin === vin) return;
+  let res;
+  try { res = await (await fetch(`/api/vin-decode/${vin}`)).json(); } catch { return; }
+  if (S.vehicles[i] !== v || v.vin !== vin || !res.vehicle) return;  // VIN changed meanwhile, or no answer
+  const card = $(`[data-vehicle][data-index="${i}"]`);  // looked up now: the list may have re-rendered
+  v._decodedVin = vin;
+  const got = res.vehicle, filled = v._decoded || {}, clash = [];
+  v._decoded = {};
+  ["year", "make", "model"].forEach(k => {
+    if (!got[k]) return;
+    const cur = String(v[k] ?? "").trim();
+    if (cur && cur !== filled[k] && cur.toLowerCase() !== got[k].toLowerCase()) { clash.push(got[k]); return; }
+    const el = $(`[data-f="${k}"]`, card);
+    el.value = got[k]; el.dispatchEvent(new Event("input", {bubbles: true}));  // runs the year-based defaults
+    el.closest(".field").classList.add("prefilled"); v._decoded[k] = got[k];
+  });
+  save();
+  const msg = $("[data-decodemsg]", card);
+  msg.innerHTML = clash.length
+    ? `<div class="notice warn">This VIN is a ${esc([got.year, got.make, got.model].filter(Boolean).join(" "))}, which doesn't match what's entered. Please check the year, make and model.</div>`
+    : `<div class="notice ok">Year, make and model filled in from the VIN. Please check them.</div>`;
+}
+function clearDecoded(card, i){
+  const v = S.vehicles[i], filled = v._decoded || {};
+  Object.entries(filled).forEach(([k, val]) => {
+    if (v[k] !== val) return;  // the customer changed it, so keep theirs
+    const el = $(`[data-f="${k}"]`, card); el.value = ""; el.dispatchEvent(new Event("input", {bubbles: true}));
+    el.closest(".field").classList.remove("prefilled");
+  });
+  v._decoded = {}; v._decodedVin = ""; $("[data-decodemsg]", card).innerHTML = "";
+}
+// Plates have no barcode: the server reads them with the AI photo read when
+// an API key is set up. Otherwise the customer types the plate.
+async function scanPlate(i){
+  let card = $(`[data-vehicle][data-index="${i}"]`), msg = $("[data-platemsg]", vph(i)), v = S.vehicles[i];
+  const key = `plate_${i}`, gen = photoGen[key];
+  msg.innerHTML = `<div class="notice busy">Reading the plate…</div>`;
+  const fd = new FormData(); fd.append("photo", photos[key], "plate.jpg");
+  let res;
+  try { res = await (await fetch("/api/plate-scan", {method: "POST", body: fd})).json(); }
+  catch { if (photoGen[key] === gen) msg.innerHTML = `<div class="notice warn">Couldn't reach the server. You can type the plate below.</div>`; return; }
+  if (photoGen[key] !== gen) return;  // photo removed or replaced meanwhile
+  card = $(`[data-vehicle][data-index="${i}"]`); msg = $("[data-platemsg]", vph(i));  // may have re-rendered
+  if (!res.plate) { msg.innerHTML = res.warnings.map(w => `<div class="notice warn">${esc(w)}</div>`).join(""); return; }
+  v._plate_filled = {};
+  [["plate_number", res.plate], ["plate_state", res.state]].forEach(([k, val]) => {
+    if (!val) return;
+    const el = $(`[data-f="${k}"]`, card);
+    if (k === "plate_state" && ![...el.options].some(o => o.value === val)) return;
+    v[k] = val; v._plate_filled[k] = val; el.value = val; clearErr(el); el.closest(".field").classList.add("prefilled");
+  });
+  save();
+  msg.innerHTML = res.warnings.map(w => `<div class="notice ok">${esc(w)}</div>`).join("");
+}
+// Min (2026-12-29) looked under the photos for the result, so each license
+// read message shows there too, not only in the driver's details below.
+function licMsgBox(i){
+  let el = $(`#licMsgs [data-licmsg="${i}"]`);
+  if (!el) { el = document.createElement("div"); el.dataset.licmsg = i; el.style.marginTop = "8px"; $("#licMsgs").append(el); }
+  return el;
+}
+function mirrorLicMsg(i, html){
+  licMsgBox(i).innerHTML = html ? `<div class="lbl" style="font-size:13px;margin-bottom:2px">${esc(licTitle(i))}</div>${html}` : "";
+}
+async function scanLicense(i){
+  const mk = c => new Proxy($("[data-scanmsg]", c), {
+    set(t, k, v){ t[k] = v; if (k === "innerHTML") mirrorLicMsg(i, v); return true; },
+    get(t, k){ const v = t[k]; return typeof v === "function" ? v.bind(t) : v; }});
+  let card = $(`[data-driver][data-index="${i}"]`), msg = mk(card);
+  const d = S.drivers[i], key = `license_front_${i}`, front = photos[key];
+  if (!front) return;
   msg.innerHTML = `<div class="notice busy">Reading the license…</div>`;
-  const fd = new FormData();
-  if (barcode) fd.append("barcode", barcode);
-  if (back) fd.append("back", back, "back.jpg");
-  if (front) fd.append("front", front, "front.jpg");
+  const fd = new FormData(); fd.append("front", front, "front.jpg");
+  const gen = photoGen[key];
   let res;
   try { res = await (await fetch("/api/license-scan", {method: "POST", body: fd})).json(); }
-  catch { msg.innerHTML = `<div class="notice warn">Couldn't reach the server. You can type the details below.</div>`; return; }
+  catch { if (photoGen[key] === gen) msg.innerHTML = `<div class="notice warn">Couldn't reach the server. You can type the details below.</div>`; return; }
+  if (photoGen[key] !== gen || S.drivers[i] !== d) return;  // photo removed or replaced meanwhile
+  card = $(`[data-driver][data-index="${i}"]`); msg = mk(card);  // may have re-rendered
   if (!res.fields) {
-    const tip = !back ? "Try a photo of the back (the barcode side)." : !front ? "Try adding the front too, or type the details below." : "Please type the details below.";
-    msg.innerHTML = `<div class="notice warn">We couldn't read it. ${tip}</div>`; return;
+    msg.innerHTML = `<div class="notice warn">We couldn't read this license photo. Please type the details below, or retake the photo.</div>`
+      + (res.reason ? `<div class="hint" style="font-size:12px;margin-top:4px">Reason: ${esc(res.reason)}</div>` : ""); return;
   }
   const f = res.fields;
+  d._filled = {};
   ["first_name","last_name","date_of_birth","gender","license_number","license_state"].forEach(k => {
     if (!f[k]) return;
-    d[k] = f[k];
+    d[k] = f[k]; d._filled[k] = f[k];
     const el = $(`[data-f="${k}"]`, card); el.value = f[k]; el.closest(".field").classList.add("prefilled"); clearErr(el);
   });
   updateYearsNote(card, d);
@@ -752,8 +1238,10 @@ async function scanLicense(i, side, barcode){
     bindStatic();
   }
   save();
-  const notes = [`<div class="notice ok">Filled in from the ${res.source === "barcode" ? "barcode" : "photo"}. Check the highlighted fields.</div>`]
-    .concat(res.warnings.map(w => `<div class="notice warn">${esc(w)}</div>`));
+  // Read details are shown read-only above, so no "check the fields" note;
+  // real problems (such as an expired license) still show.
+  const notes = [`<div class="notice ok">Read from the license photo. To change something, remove the photo and add it again, or type the details.</div>`]
+    .concat(res.warnings.filter(w => !/double-check/i.test(w)).map(w => `<div class="notice warn">${esc(w)}</div>`));
   msg.innerHTML = notes.join("");
 }
 function esc(s){ return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
@@ -767,6 +1255,10 @@ function showErrors(errs){
   for (const [path, msg] of Object.entries(errs)) {
     const el = fieldFor(path); if (!el) continue;
     const f = el.closest(".field"); f.classList.add("invalid"); $(".err", f).textContent = msg;
+    const hid = el.closest("[data-vehicle].hidden, [data-driver].hidden");
+    if (hid) { (hid.matches("[data-driver]") ? S.drivers : S.vehicles)[hid.dataset.index]._typed = true; hid.classList.remove("hidden"); save(); }
+    const folded = el.closest("[data-vbody]") && el.closest("[data-vehicle].collapsed, [data-driver].collapsed");
+    if (folded) $("[data-vtoggle]", folded).click();
     if (!first) first = {el, path};
   }
   return first;
@@ -782,45 +1274,16 @@ function stepOf(path){
   return ({screen:"drivers",drivers:"drivers",vehicles:"vehicles",claims:"vehicles",other_claims:"vehicles",address:"address",contact:"address",prior_insurance:"prior",coverage:"coverage",consent:"review"})[top];
 }
 function req(errs, path, v, msg = "Required"){ if (v === "" || v == null) errs[path] = msg; }
-// Agency rule (Min, 2026-12-24): hail, theft and vandalism claims don't
-// decline the quote; collect them for the carrier (MOTER's categories).
-const CLAIM_TYPES = [["weather", "Hail or other weather damage"], ["theft_vandalism_fire", "Theft, vandalism or fire"], ["glass", "Windshield or glass only"]];
-const CLAIM_WHEN = [["within_1yr", "Within the last year"], ["1_2yrs", "1-2 years ago"], ["2_3yrs", "2-3 years ago"]];
-const blankClaim = () => ({type: "", when: "", paid_over_1000: ""});
-function renderClaims(){
-  const box = $("#claimsList"), oc = S.other_claims, show = oc.any === true;
-  box.innerHTML = ""; $("#addClaim").classList.toggle("hidden", !show || oc.items.length >= 5);
-  if (!show) return;
-  const opts = (list, val) => `<option value="">Choose…</option>` + list.map(([v, t]) => `<option value="${v}"${v === val ? " selected" : ""}>${t}</option>`).join("");
-  oc.items.forEach((c, i) => {
-    const div = document.createElement("div");
-    div.style.cssText = "border-top:1px solid var(--border);padding-top:12px;margin-top:12px";
-    div.innerHTML = `<div class="lbl" style="display:flex;justify-content:space-between">Claim ${i + 1}${oc.items.length > 1 ? `<button type="button" class="btn-remove" data-rm>Remove</button>` : ""}</div>
-      <div class="field"><label class="lbl" for="claims_${i}_type">What happened?</label><select id="claims_${i}_type" data-k="type">${opts(CLAIM_TYPES, c.type)}</select><div class="err"></div></div>
-      <div class="field"><label class="lbl" for="claims_${i}_when">When?</label><select id="claims_${i}_when" data-k="when">${opts(CLAIM_WHEN, c.when)}</select><div class="err"></div></div>
-      <div class="field"><label class="lbl" for="claims_${i}_paid_over_1000">Did insurance pay more than $1,000?</label><select id="claims_${i}_paid_over_1000" data-k="paid_over_1000">${opts([["yes", "Yes"], ["no", "No"], ["unknown", "Not sure"]], c.paid_over_1000)}</select><div class="err"></div></div>`;
-    $$("select", div).forEach(sel => sel.addEventListener("input", () => { c[sel.dataset.k] = sel.value; save(); clearErr(sel); }));
-    $("[data-rm]", div)?.addEventListener("click", () => { oc.items.splice(i, 1); save(); renderClaims(); });
-    box.append(div);
-  });
-}
-$("#addClaim").onclick = () => { S.other_claims.items.push(blankClaim()); save(); renderClaims(); };
 function validateStep(step){
   const e = {};
+  if (step === "vehicles") dropBlankCars();
   if (step === "drivers") {
-    if (S.screen.incidents == null) e["screen.incidents"] = "Please answer";
-    else if (S.screen.incidents) e["screen.incidents"] = NOT_CLEAN;
-    if (!S.screen.ownership) e["screen.ownership"] = "Please answer";
-    req(e, "screen.marital", S.screen.marital, "Please answer");
-    if (S.screen.family == null) e["screen.family"] = "Please answer";
-    else if (!S.screen.family) e["screen.family"] = NOT_FAMILY;
+    if (S.screen.confirm == null) e["screen.confirm"] = "Please choose Confirm or Deny";
+    else if (!S.screen.confirm) e["screen.confirm"] = DENIED;
+    req(e, "drivers.0.marital_status", S.screen.marital, "Please answer");
     const spouses = S.drivers.filter((d, i) => i > 0 && d.relationship === "spouse").length;
-    if (isMarried(S.screen.marital) && spouses === 0) e["screen.marital"] = "Please add your spouse or partner as a driver. " + NO_SPOUSE_LICENSE;
-    if (spouses > 1) e["screen.marital"] = "Only one driver can be your spouse or partner";
-    if (S.screen.sr22 == null) e["screen.sr22"] = "Please answer";
-    else if (S.screen.sr22) e["screen.sr22"] = NOT_SR22;
-    if (S.screen.license_valid == null) e["screen.license_valid"] = "Please answer";
-    else if (!S.screen.license_valid) e["screen.license_valid"] = NOT_VALID;
+    if (isMarried(S.screen.marital) && spouses === 0) e["drivers.0.marital_status"] = "Please add your spouse or partner as a driver. " + NO_SPOUSE_LICENSE;
+    if (spouses > 1) e["drivers.0.marital_status"] = "Only one driver can be your spouse or partner";
   }
   if (step === "drivers") S.drivers.forEach((d, i) => {
     ["first_name","last_name","date_of_birth","license_number","license_state","gender","marital_status","age_first_licensed"].forEach(k => req(e, `drivers.${i}.${k}`, d[k]));
@@ -831,12 +1294,10 @@ function validateStep(step){
     if (d.license_state === "CA" && d.license_number && !/^[A-Z]\d{7}$/.test(d.license_number)) e[`drivers.${i}.license_number`] = "CA license numbers are 1 letter and 7 digits";
   });
   if (step === "vehicles") {
-    if (S.other_claims.any == null) e["other_claims.any"] = "Please answer";
-    else if (S.other_claims.any) S.other_claims.items.forEach((c, i) =>
-      ["type", "when", "paid_over_1000"].forEach(k => req(e, `claims.${i}.${k}`, c[k])));
   }
   if (step === "vehicles") S.vehicles.forEach((v, i) => {
-    ["year","make","model","tenure","ownership","anti_theft","primary_use","annual_miles"].forEach(k => req(e, `vehicles.${i}.${k}`, v[k]));
+    if ((v.ownership === "finance" || v.ownership === "lease") && !v.lienholder) e[`vehicles.${i}.lienholder`] = "Choose the loan or lease company";
+    ["year","make","model","tenure","anti_theft","primary_use","annual_miles"].forEach(k => req(e, `vehicles.${i}.${k}`, v[k]));
     if (!v.vin) e[`vehicles.${i}.vin`] = "Take a photo of the VIN, or type it from your registration or insurance card";
     if (v.annual_miles !== "" && Number(v.annual_miles) < 10000) e[`vehicles.${i}.annual_miles`] = "Miles per year can't be less than 10,000";
   });
@@ -872,21 +1333,16 @@ function renderReview(){
   const a = S.address, p = S.prior_insurance, c = S.coverage;
   let h = "";
   S.drivers.forEach((d, i) => {
-    const ph = ["license_front","license_back"].filter(k => photos[`${k}_${i}`]).length;
     h += card(i === 0 ? "You" : `Driver ${i + 1}`, "drivers", dl([["Name", `${d.first_name} ${d.last_name}`], ["Gender", d.gender === "male" ? "Male" : d.gender === "female" ? "Female" : ""], ["Born", d.date_of_birth],
       ["License", `${d.license_number} (${d.license_state})`], ["Marital status", d.marital_status], i ? ["Relationship", d.relationship] : ["", ""],
-      ["Years licensed", yearsLicensed(d)], ["Accidents, tickets, DUIs (3 yrs)", d.clean_record ? "None" : "Yes"], ["License photos", `${ph} of 2`]]));
+      ["Years licensed", yearsLicensed(d)], ["Accidents, tickets, DUIs (3 yrs)", d.clean_record ? "None" : "Yes"], ["License photo", photos[`license_front_${i}`] ? "Yes" : "No"]]));
   });
   S.vehicles.forEach((v, i) => h += card(`Car ${i + 1}`, "vehicles", dl([["Car", `${v.year} ${v.make} ${v.model}`],
-    ["Plate", v.plate_number ? `${v.plate_number} ${v.plate_state}` : ""], ["VIN", v.vin], ["Ownership", L(v.ownership)],
+    ["Plate", v.plate_number ? `${v.plate_number} ${v.plate_state}` : ""], ["VIN", v.vin], ["Financed or leased", v.ownership === "own" ? "No" : `${v.ownership === "lease" ? "Leased" : "Financed"}, ${v.lienholder}`],
     ["Use", L(v.primary_use)], ["Miles / year", v.annual_miles ? Number(v.annual_miles).toLocaleString() : ""],
-    ["Plate photo", photos[`plate_${i}`] ? "Yes" : "No"], ["Anti-theft device", v.anti_theft === "yes" ? "Yes" : "No"], ["VIN photo", photos[`vin_${i}`] ? "Yes" : "No"]])));
+    ["Plate photo", photos[`plate_${i}`] ? "Yes" : "No"], ["Anti-theft device or connected car", v.anti_theft === "yes" ? "Yes" : "No"], ["VIN photo", photos[`vin_${i}`] ? "Yes" : "No"]])));
   h += card("Address & contact", "address", dl([["Address", `${a.street}${a.unit ? ", " + a.unit : ""}, ${a.city}, ${a.state} ${a.zip}`],
     ["Home", L(a.own_or_rent)], ["Email", S.contact.email], ["Phone", S.contact.phone]]));
-  const oc = S.other_claims, lbl = (list, v) => (list.find(x => x[0] === v) || ["", v])[1];
-  h += card("Weather, theft & glass claims (3 yrs)", "vehicles", oc.any
-    ? dl(oc.items.map((c, i) => [`Claim ${i + 1}`, `${lbl(CLAIM_TYPES, c.type)}, ${lbl(CLAIM_WHEN, c.when).toLowerCase()}, over $1,000: ${c.paid_over_1000 === "yes" ? "yes" : c.paid_over_1000 === "no" ? "no" : "not sure"}`]))
-    : dl([["Any", "None"]]));
   h += card("Current insurance", "prior", p.currently_insured
     ? dl([["Company", p.carrier], ["Years", p.years_with_carrier], ["Limits", L(p.bodily_injury_limits)], ["Ends", p.expiration_date]])
     : dl([["Insured now", "No"], ["Reason", p.lapse_reason]]));
@@ -901,6 +1357,10 @@ function renderReview(){
 function go(n){
   S.step = Math.max(0, Math.min(n, STEPS.length - 1)); save();
   if (STEPS[S.step] === "coverage") renderPkgInfo();
+  if (STEPS[S.step] === "vehicles" && S.vehicles.length < 2) {
+    while (S.vehicles.length < 2) S.vehicles.push(blankVehicle());
+    save(); renderList("vehicles");
+  }
   $$("section.step").forEach((s, i) => s.classList.toggle("active", i === S.step));
   const visible = STEPS.length - 1;  // "done" isn't counted
   $("#progress").innerHTML = Array.from({length: visible}, (_, i) => `<span class="${i <= S.step ? "on" : ""}"></span>`).join("");
@@ -927,7 +1387,9 @@ function payload(){
     vehicles: S.vehicles.map(v => ({...strip(v), vin_read_from: v._vin_source || ""})),
     prior_insurance: S.prior_insurance, coverage: S.coverage, consent: S.consent,
     family_household: S.screen.family === true,
-    other_claims: {any: S.other_claims.any === true, items: S.other_claims.any ? S.other_claims.items : []},
+    screening: {confirmed: S.screen.confirm === true, confirmed_at: S.screen.confirmed_at || "", answers: SCREEN_WORDING},
+    // Agency rule (Min, 2026-12-28): the weather/theft/glass claims question is not asked.
+    other_claims: {any: false, items: []},
     license_scan: S.drivers.map(d => ({source: d._scanned || null, expires: d._license_expires || "", issued: d._license_issued || ""}))};
 }
 async function submit(){
@@ -958,7 +1420,7 @@ async function submit(){
 // ─── Start ─────────────────────────────────────────────────────────────────
 $("#cv_eff").min = iso(new Date());
 const maxEff = new Date(); maxEff.setDate(maxEff.getDate() + 60); $("#cv_eff").max = iso(maxEff);
-renderList("drivers"); renderList("vehicles"); bindStatic(); renderClaims(); autoMarital(); updateSpouseHint();
+renderList("drivers"); renderList("vehicles"); bindStatic(); autoMarital(); updateSpouseHint(); toggleHousehold();
 go(S.step === STEPS.indexOf("done") ? 0 : S.step);
 </script>
 </body>

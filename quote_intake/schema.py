@@ -311,7 +311,10 @@ def normalize(raw, today=None):
             "plate_number": re.sub(r"\s+", " ", _s(rv.get("plate_number"))).upper(),
             "plate_state": c.choice(f"{p}.plate_state", _s(rv.get("plate_state")).upper(),
                                     US_STATES, required=False),
-            "ownership": c.choice(f"{p}.ownership", _s(rv.get("ownership")), OWNERSHIP),
+            # Agency rule (Min, 2026-12-28): not asked on the form; blank means owned.
+            "ownership": c.choice(f"{p}.ownership", _s(rv.get("ownership")) or "own", OWNERSHIP),
+            # Min (2026-12-28): financed or leased cars name the lienholder.
+            "lienholder": _s(rv.get("lienholder"))[:80],
             "tenure": c.choice(f"{p}.tenure", _s(rv.get("tenure")), TENURE),
             # Agency rule (Min, 2026-12-24): starts as Yes for model year 2023
             # or newer, No for older; the customer sees it and can change it.
@@ -323,6 +326,10 @@ def normalize(raw, today=None):
                                         rv.get("annual_miles") or DEFAULT_ANNUAL_MILES,
                                         MIN_ANNUAL_MILES, 100000),
         }
+        if v["ownership"] == "own":
+            v["lienholder"] = ""
+        elif not v["lienholder"]:
+            c.errors[f"{p}.lienholder"] = "Choose the loan or lease company"
         # VIN is optional for a quote (MOTER needs it before issuing), but if
         # given it must be a real VIN. The check digit catches most typos.
         src = _s(rv.get("vin_read_from"))
@@ -343,6 +350,15 @@ def normalize(raw, today=None):
     # not decline the quote (Min, 2026-12-24); they are passed to the carrier.
     roc = raw.get("other_claims") if isinstance(raw.get("other_claims"), dict) else {}
     other_claims = {"any": roc.get("any") is True, "items": []}
+
+    # What the customer confirmed up front, word for word (Min, 2026-12-28).
+    rs = raw.get("screening") if isinstance(raw.get("screening"), dict) else {}
+    screening = {
+        "confirmed": rs.get("confirmed") is True,
+        "confirmed_at": _s(rs.get("confirmed_at"))[:40],
+        "answers": [{"question": _s(a.get("question"))[:300], "answer": _s(a.get("answer"))[:40]}
+                    for a in (rs.get("answers") or [])[:10] if isinstance(a, dict)],
+    }
     if other_claims["any"]:
         items = roc.get("items") if isinstance(roc.get("items"), list) else []
         if not items:
@@ -416,6 +432,7 @@ def normalize(raw, today=None):
         "drivers": drivers,
         "vehicles": vehicles,
         "other_claims": other_claims,
+        "screening": screening,
         "family_household": True,
         "prior_insurance": prior,
         "coverage": coverage,

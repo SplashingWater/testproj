@@ -29,7 +29,7 @@ from email.parser import BytesParser
 from email.policy import HTTP
 from urllib.parse import urlparse
 
-from . import license, vin
+from . import license, plate, vehicle_data, vin
 from .schema import ValidationError, normalize
 from .storage import MAX_PHOTO_BYTES, PhotoError, QuoteStore, sniff_image
 
@@ -123,6 +123,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self._page("results.html")
         if parts == ["agency"]:
             return self._page("agency.html")
+        if len(parts) == 3 and parts[:2] == ["api", "vin-decode"]:
+            # Year, make and model for a VIN (only the VIN goes to NHTSA).
+            return self._json(200, {"vehicle": vehicle_data.decode(parts[2])})
         if parts[:2] != ["api", "quote-requests"]:
             return self._json(404, {"error": "Not found"})
         try:
@@ -195,6 +198,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self._license_scan()
         if route == "/api/vin-scan":
             return self._vin_scan()
+        if route == "/api/plate-scan":
+            return self._vin_scan(kind="plate")
         if route != "/api/quote-requests":
             return self._json(404, {"error": "Not found"})
         try:
@@ -258,7 +263,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         return self._json(200, result)
 
 
-    def _vin_scan(self):
+    def _vin_scan(self, kind="vin"):
         try:
             length = int(self.headers.get("Content-Length", "0"))
         except ValueError:
@@ -274,10 +279,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self._json(400, {"error": "Could not read the upload"})
         photo, mime = files.get("photo"), "image/jpeg"
         if photo:
-            kind = sniff_image(photo)
-            if not kind:
-                return self._json(422, {"error": "The VIN photo is not an image"})
-            mime = kind[1]
+            sniffed = sniff_image(photo)
+            if not sniffed:
+                return self._json(422, {"error": f"The {'plate' if kind == 'plate' else 'VIN'} photo is not an image"})
+            mime = sniffed[1]
+        if kind == "plate":
+            return self._json(200, plate.scan(photo=photo, mime=mime))
         return self._json(200, vin.scan(barcode_text=fields.get("barcode", "")[:500],
                                         photo=photo, mime=mime))
 
@@ -329,6 +336,18 @@ class ThreadingServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
     allow_reuse_address = True
 
 
+def photo_reading_status():
+    """One line for the Terminal: can this window read license, VIN and plate photos?"""
+    try:
+        import anthropic  # noqa: F401
+    except ImportError:
+        return "Photo reading: OFF. The anthropic package isn't installed (pip install anthropic)."
+    if not (os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN")):
+        return ("Photo reading: probably OFF. No ANTHROPIC_API_KEY is set in this Terminal window. "
+                "Stop with Ctrl+C, enter the key, and start again.")
+    return "Photo reading: ON (API key found in this window)."
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--host", default="127.0.0.1",
@@ -342,6 +361,7 @@ def main():
     threading.Thread(target=purge_loop, args=(Handler.store,), daemon=True).start()
     print(f"Quote intake running at http://{args.host}:{args.port}")
     print(f"Saving requests to {Handler.store.data_dir}")
+    print(photo_reading_status())
     try:
         server.serve_forever()
     except KeyboardInterrupt:
