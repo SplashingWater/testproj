@@ -115,6 +115,11 @@ class SafetyTests(unittest.TestCase):
             with self.assertRaises(filler.StepFailed):
                 filler.parse_price(text)
 
+    def test_a_timeout_names_what_was_missing(self):
+        error = Exception('Locator.click: Timeout 1ms exceeded.\nCall log:\n  - waiting for get_by_role("button", name="Save")\n')
+        self.assertEqual(filler._what_was_missing(error), 'get_by_role("button", name="Save")')
+        self.assertEqual(filler._what_was_missing(Exception("closed")), "Exception")
+
     def test_quote_number_from_the_footer(self):
         self.assertEqual(filler.parse_quote_number("Quote number: 5003892\nQuote #:\n5003892"), "5003892")
         with self.assertRaises(filler.StepFailed):
@@ -125,6 +130,12 @@ class SafetyTests(unittest.TestCase):
 
 @unittest.skipUnless(HAS_BROWSER, "needs the playwright package")
 class PracticeRunTests(unittest.TestCase):
+    def setUp(self):
+        for name, value in (("QUIET_MS", 20), ("RECORDS_WAIT_MS", 100)):
+            patch = mock.patch.object(filler, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+
     def run_practice(self, rec, query=""):
         with practice_site.serve() as url, mock.patch.object(filler, "STEP_TIMEOUT_MS", 3000):
             return filler.run(rec, url + query)
@@ -207,6 +218,8 @@ class PracticeRunTests(unittest.TestCase):
         wrong_car = record()
         wrong_car["vehicles"][0]["make"] = "Toyota"
         for rec, query, words in ((record(), "?break=price", "price"),
+                                  (record(), "?break=name", "didn't load the customer's name"),
+                                  (record(), "?break=found", "already lists cars"),
                                   (record(), "?break=choice", "didn't keep|has no choice"),
                                   (wrong_car, "", "VIN belongs to")):
             r = rec

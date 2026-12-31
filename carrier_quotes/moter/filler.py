@@ -12,6 +12,7 @@ person, because that click agrees to calls and texts from MOTER.
 
 import os
 import re
+import time
 from datetime import datetime
 from decimal import Decimal
 from urllib.parse import urlparse
@@ -23,9 +24,17 @@ from .plan import NeedsReview, build
 PROBLEM_DIR = os.path.expanduser("~/.quote_intake/moter-problems")
 LOCAL_HOSTS = {"127.0.0.1", "localhost"}
 LIVE_URL = "https://quote.moterinsurance.com/"
-STEP_TIMEOUT_MS = 15_000
+STEP_TIMEOUT_MS = 30_000
 # MOTER took 10 to 15 seconds to price each option.
 PRICE_TIMEOUT_MS = 60_000
+# MOTER saves each coverage as it changes and then redraws the page from what it
+# saved, so a second change made too soon can be undone. No traffic for this
+# long means it has finished.
+QUIET_MS = 700
+# How often to open the main driver's page before giving up on a blank one.
+OPEN_TRIES = 5
+# How long MOTER gets to find cars it already has on record.
+RECORDS_WAIT_MS = 5_000
 # How long a live run waits for the person at the computer.
 PERSON_TIMEOUT_MS = 10 * 60_000
 
@@ -79,6 +88,12 @@ def parse_quote_number(text):
     return found.pop()
 
 
+def _what_was_missing(error):
+    """Name the box or button Playwright was waiting for, if it says."""
+    wanted = re.search(r"waiting for (.+)", str(error))
+    return wanted.group(1).strip()[:200] if wanted else type(error).__name__
+
+
 def _save_picture(page):
     """Keep a picture of the page a live run stopped on. Return its path, or None."""
     try:
@@ -91,12 +106,21 @@ def _save_picture(page):
         return None  # The window may already be closed; the reason still gets reported.
 
 
+def _shown(control):
+    """What a dropdown shows. MOTER builds some as buttons and some as inputs."""
+    return control.evaluate("e => e.value || e.innerText || ''")
+
+
 class _Page:
     """Small helpers over MOTER's form controls. Every entry is read back."""
 
     def __init__(self, page):
         self.page = page
         self.where = "Start"
+        self.busy = set()
+        page.on("request", lambda r: r.resource_type in ("xhr", "fetch") and self.busy.add(r))
+        for done in ("requestfinished", "requestfailed"):
+            page.on(done, lambda r: self.busy.discard(r))
 
     @staticmethod
     def _name(label):
@@ -109,7 +133,7 @@ class _Page:
         raise StepFailed(f"{self.where}: {what}")
 
     def at(self, heading, where=None, timeout=None):
-        self.where = where or heading
+        self.where = where or self.where
         self.page.get_by_role("heading", name=heading).first.wait_for(timeout=timeout)
 
     def text(self, label, value, scope=None):
@@ -120,27 +144,59 @@ class _Page:
         if strip(box.input_value()) != strip(value):
             self.fail(f"\"{label}\" didn't keep what was entered")
 
+    def date(self, label, value, scope=None):
+        """Type MM/DD/YYYY into MOTER's date box.
+
+        The box holds separate month, day and year parts. It ignores text put
+        in all at once, moves on by itself after the last digit of a part, and
+        can show the finished date as "Dec 13, 1987".
+        """
+        box = (scope or self.page).get_by_role("textbox", name=self._name(label)).first
+        box.focus()
+        for _ in range(3):
+            box.press("ArrowLeft")
+        for part in value.split("/"):
+            box.press("Delete")
+            box.press_sequentially(part, delay=30)
+        box.press("Tab")
+        shown = box.input_value()
+        for style in ("%m/%d/%Y", "%b %d, %Y"):
+            try:
+                if datetime.strptime(shown, style) == datetime.strptime(value, "%m/%d/%Y"):
+                    return
+            except ValueError:
+                pass
+        self.fail(f"\"{label}\" didn't keep what was entered")
+
     def choose(self, label, choice, scope=None, role="button"):
         root = scope or self.page
         control = root.get_by_role(role, name=self._name(label)).first
+        if role == "combobox":
+            # These have a tiny search box that stays empty; the block around
+            # it is what opens the list and shows the choice.
+            control = control.locator("xpath=../..")
+        # MOTER renames a dropdown while it's open, so hold on to this one.
+        control = control.element_handle()
         control.click()
         option = self.page.get_by_role("option", name=choice, exact=True)
         try:
             option.first.wait_for()
         except Exception:
             self.fail(f"\"{label}\" has no choice \"{choice}\"")
-        # MOTER can rename a dropdown once it has a value, so hold on to this one.
-        control = control.element_handle()
         option.first.click()
-        shown = control.input_value() if role == "combobox" else control.inner_text()
-        if choice not in shown:
+        option.first.wait_for(state="hidden")
+        # An open or focused dropdown goes by its value instead of its label.
+        self.page.evaluate("document.activeElement?.blur()")
+        if choice not in _shown(control):
             self.fail(f"\"{label}\" didn't keep \"{choice}\"")
 
     def radio(self, question, choice, scope=None):
         # Matched on visible text: one of MOTER's groups has a broken name.
         group = (scope or self.page).get_by_role("radiogroup").filter(has_text=question).first
-        group.get_by_text(choice, exact=True).click()
-        if not group.get_by_role("radio", name=choice, exact=True).is_checked():
+        button = group.get_by_role("radio", name=choice, exact=True)
+        if not button.is_checked():
+            button.evaluate("e => e.click()")  # MOTER draws its own button over the real one.
+        if not button.is_checked():
             self.fail(f"\"{question}\" didn't keep \"{choice}\"")
 
     def coverage(self, name, amount, amount_label, car=0):
@@ -148,16 +204,31 @@ class _Page:
         box = self.page.get_by_role("checkbox", name=name, exact=True).nth(car)
         if amount is None and not box.count():
             return  # MOTER only shows some extras once Collision and Comprehensive are on.
-        box.set_checked(amount is not None)
+        if box.is_checked() != (amount is not None):
+            box.set_checked(amount is not None)
+            self.settle()
         if amount:
             # Collision and Comprehensive both call theirs "Deductible", so
             # look only in the smallest block that holds this tick box.
             label = self.page.get_by_role("button", name=self._name(amount_label))
             card = box.locator("xpath=ancestor::div").filter(has=label).last
             self.choose(amount_label, amount, scope=card)
+            self.settle()
+
+    def settle(self):
+        """Wait until MOTER stops loading or saving. Entries are read back anyway."""
+        deadline = time.monotonic() + STEP_TIMEOUT_MS / 1000
+        quiet_since = time.monotonic()
+        while time.monotonic() < deadline:
+            self.page.wait_for_timeout(min(100, QUIET_MS))
+            if self.busy:
+                quiet_since = time.monotonic()
+            elif time.monotonic() - quiet_since >= QUIET_MS / 1000:
+                return
 
     def click(self, name):
-        self.page.get_by_role("button", name=name, exact=True).click()
+        # The Quote page can have two Back buttons that do the same thing.
+        self.page.get_by_role("button", name=name, exact=True).first.click()
 
 
 def _basic(p, basic, live):
@@ -165,24 +236,35 @@ def _basic(p, basic, live):
     for label, value in basic.items():
         if label == "State":
             p.choose(label, value, role="combobox")
+        elif label in ("Date of Birth", "Effective Date"):
+            p.date(label, value)
         elif value:
             p.text(label, value)
     if live:
         print("Basic Info is filled in. Check it in the window, then click Continue there. That "
               "agrees to calls and texts from MOTER, as the customer did in the form.", flush=True)
-        p.at("Add your first vehicle", "Basic Info, waiting for someone to click Continue",
+        p.at("Select the Vehicle(s)", "Basic Info, waiting for someone to click Continue",
              timeout=PERSON_TIMEOUT_MS)
     else:
         p.click("Continue")
 
 
 def _vehicles(p, vehicles):
+    p.at("Select the Vehicle(s)", "Vehicles")
+    # The list looks empty until MOTER finishes searching its records.
+    p.page.wait_for_timeout(RECORDS_WAIT_MS)
+    p.settle()
+    if not p.page.get_by_role("button", name="Add your first vehicle", exact=True).count():
+        p.fail("MOTER already lists cars for this customer, so a person needs to choose which to insure")
+    p.click("Add your first vehicle")
     for i, v in enumerate(vehicles):
-        p.at("Add your first vehicle" if i == 0 else "Add vehicle", f"Vehicles, car {i + 1}")
+        p.at("Add your first vehicle" if i == 0 else "Add a Vehicle", f"Vehicles, car {i + 1}")
         p.text("Enter VIN", v["vin"])
-        year = p.page.get_by_role("textbox", name=p._name("Year")).first
+        # Year starts as "YYYY". MOTER swaps in a locked box once it knows the VIN.
+        year = p.page.locator("input[readonly]").and_(
+            p.page.get_by_role("textbox", name=p._name("Year"))).first
         try:
-            p.page.wait_for_function("el => el.value", arg=year.element_handle())
+            year.wait_for()
         except Exception:
             p.fail("MOTER didn't recognize the VIN")
         make = p.page.get_by_role("textbox", name=p._name("Make")).first.input_value()
@@ -202,15 +284,36 @@ def _vehicles(p, vehicles):
     p.click("Next: Drivers")
 
 
+def _open_main_driver(p, first_name):
+    """MOTER loads the customer's name and birth date after it shows the driver
+    list. Opened too soon, the details page leaves them blank and its Save
+    button does nothing, so go back and open it again."""
+    where = "Drivers, driver 1"
+    for _ in range(OPEN_TRIES):
+        p.settle()
+        p.click("Enter Details")
+        p.at("Driving History", where)
+        shown = p.page.get_by_role("textbox", name=p._name("First Name")).first.input_value().strip()
+        if shown:
+            if shown.lower() != first_name.strip().lower():
+                p.fail("MOTER opened a different driver than the customer")
+            return
+        p.click("Cancel")
+        p.at("Select the Driver(s)", where)
+    p.fail("MOTER didn't load the customer's name and birth date")
+
+
 def _drivers(p, drivers):
     p.at("Select the Driver(s)", "Drivers")
     for i, d in enumerate(drivers):
-        p.click("Enter Details" if i == 0 else "Add another driver")
-        p.at("Driving History", f"Drivers, driver {i + 1}")
-        if i > 0:
+        if i == 0:
+            _open_main_driver(p, d["first"])
+        else:
+            p.click("Add another driver")
+            p.at("Driving History", f"Drivers, driver {i + 1}")
             p.text("First Name", d["first"])
             p.text("Last Name", d["last"])
-            p.text("Date of Birth", d["dob"])
+            p.date("Date of Birth", d["dob"])
             p.choose("Relationship to", d["relationship"])
         p.radio("Gender", d["Gender"])
         p.choose("Marital Status", d["Marital Status"])
@@ -231,7 +334,8 @@ def _drivers(p, drivers):
             box.get_by_role("button", name="Save", exact=True).click()
             box.wait_for(state="hidden")
         p.click("Save")
-        p.at("Select the Driver(s)", "Drivers")
+        p.at("Select the Driver(s)")
+        p.settle()  # MOTER is still saving after it shows the list again.
     p.click("Next: Coverages")
 
 
@@ -251,7 +355,7 @@ def _check_coverages(p, answers, cars):
     clears other limits, and unticking Collision unticks Comprehensive.
     """
     for name, limit in answers["limits"].items():
-        if limit not in p.page.get_by_role("button", name=p._name(f"{name} Limit")).first.inner_text():
+        if limit not in _shown(p.page.get_by_role("button", name=p._name(f"{name} Limit")).first):
             p.fail(f"{name} changed after it was entered")
     wanted = [(name, amount, 0) for name, amount in answers["optional"].items()]
     wanted += [(name, amount, car) for car in range(cars)
@@ -264,15 +368,17 @@ def _check_coverages(p, answers, cars):
         if amount:
             label = p.page.get_by_role("button", name=p._name(AMOUNT_LABELS[name]))
             card = box.locator("xpath=ancestor::div").filter(has=label).last
-            if amount not in card.get_by_role("button", name=p._name(AMOUNT_LABELS[name])).first.inner_text():
+            if amount not in _shown(card.get_by_role("button", name=p._name(AMOUNT_LABELS[name])).first):
                 p.fail(f"{name} amount changed after it was entered")
 
 
 def _price_option(p, answers, cars):
     p.at("Policy Coverages", "Coverages")
+    p.settle()
     # Bodily injury goes first: MOTER changes the other limits' choices to match it.
     for name, limit in answers["limits"].items():
         p.choose(f"{name} Limit", limit)
+        p.settle()
     for name, amount in answers["optional"].items():
         p.coverage(name, amount, AMOUNT_LABELS.get(name))
     for car in range(cars):
@@ -281,7 +387,10 @@ def _price_option(p, answers, cars):
         package = p.page.get_by_role("radiogroup").filter(
             has_text="Do you want OEM Total Care Package?").nth(car)
         if package.count():
-            package.get_by_role("radio", name="No", exact=True).check()
+            no = package.get_by_role("radio", name="No", exact=True)
+            if not no.is_checked():
+                no.evaluate("e => e.click()")
+                p.settle()
     _check_coverages(p, answers, cars)
     p.click("Next: Quote")
     p.at("Your Quote Is Ready", "Quote", timeout=PRICE_TIMEOUT_MS)
@@ -321,8 +430,9 @@ def run(record, url, headless=True, live=False):
             if not live:
                 page.route("**/*", lambda route: route.continue_()
                            if urlparse(route.request.url).hostname in LOCAL_HOSTS else route.abort())
-            page.goto(url)
             p = _Page(page)
+            page.goto(url)
+            p.settle()  # MOTER keeps loading after the form shows; typing too soon can be lost.
             try:
                 _basic(p, plan["basic"], live)
                 _vehicles(p, plan["vehicles"])
@@ -334,7 +444,7 @@ def run(record, url, headless=True, live=False):
                                         **_price_option(p, answers, len(plan["vehicles"]))}
             except (PlaywrightError, StepFailed) as e:
                 why = str(e) if isinstance(e, StepFailed) else (
-                    f"{p.where}: the page didn't respond as expected ({type(e).__name__})")
+                    f"{p.where}: the page didn't respond as expected ({_what_was_missing(e)})")
                 picture = _save_picture(page) if live else None
                 raise StepFailed(why + (f". A picture of the page is in {picture}"
                                         if picture else "")) from e

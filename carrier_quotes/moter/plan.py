@@ -16,7 +16,6 @@ UNVERIFIED = (
     "Vehicles page: anything extra MOTER asks when a car is financed or leased",
     "Follow-up questions for weather and glass claims",
     "Coverages page: how it looks with more than one car",
-    "How date boxes accept typed dates",
 )
 
 STATE_NAMES = {

@@ -5,7 +5,7 @@
 body{font:16px/1.4 system-ui,sans-serif;max-width:640px;margin:0 auto;padding:0 16px 80px}
 .banner{background:#7a1f1f;color:#fff;padding:10px 14px;margin:0 -16px 16px;font-weight:600}
 label,.lbl{display:block;margin:12px 0 4px}input[type=text]{width:100%;padding:8px;box-sizing:border-box}
-button{padding:8px 14px;margin:10px 8px 0 0}.pick{width:100%;text-align:left;margin:0}
+button,.pick{padding:8px 14px;margin:10px 8px 0 0}.pick{width:100%;text-align:left;margin:0}
 [role=listbox]{border:1px solid #888}[role=option]{padding:6px 10px;cursor:pointer}
 [role=radiogroup]{margin:14px 0}[role=radiogroup] label{display:inline-block;margin-right:16px}
 [role=dialog]{border:2px solid #333;padding:12px;margin:12px 0}
@@ -24,16 +24,38 @@ const el = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag)
 let id = 0, S = {vehicles: [], drivers: [], cov: {}, pni: ""};
 const field = (label, v = "") => { const i = el("input", {type: "text", id: "f" + ++id, value: v});
   return [el("label", {for: i.id}, label), i]; };
-function options(host, choices, done){ host.parentNode.querySelector("[role=listbox]")?.remove();
+function options(host, choices, done, closed = () => {}){ host.parentNode.querySelector("[role=listbox]")?.remove();
   const box = el("div", {role: "listbox"}); choices.forEach(c => box.append(el("div", {role: "option",
-    onclick: () => { done(c); box.remove(); }}, c))); host.after(box); }
-function pick(label, choices, v = "", on = () => {}){ const b = el("button", {type: "button", class: "pick",
-    "aria-label": `${label} ${v}`}, v || " ");
-  b.onclick = () => options(b, choices, c => { if (broken === "choice" && label.includes("Usage")) return;
-    b.textContent = c; b.setAttribute("aria-label", `${label} ${c}`); on(c); });
+    onclick: () => { done(c); box.remove(); closed(); }}, c))); host.after(box); }
+// Like MOTER's dropdowns: an input drawn as a button, named by its value alone
+// from when it's opened until it loses focus.
+function pick(label, choices, v = "", on = () => {}){ const b = el("input", {type: "button", class: "pick", value: v});
+  const name = open => b.setAttribute("aria-label", open ? b.value : `${label} ${b.value}`); name(false);
+  b.onblur = () => name(false);
+  b.onclick = () => { b.focus(); name(true); options(b, choices, c => { if (broken === "choice" && label.includes("Usage")) return;
+    b.value = c; b.focus(); name(true); on(c); }); };
   return el("div", {}, el("div", {class: "lbl"}, label), b); }
-function combo(label, choices){ const i = el("input", {type: "text", role: "combobox", "aria-label": label});
-  i.onclick = () => options(i, choices, c => { i.value = c; }); return el("div", {}, el("div", {class: "lbl"}, label), i); }
+// Like MOTER's state lists: the search box stays empty and the choice shows beside it.
+function combo(label, choices){ const i = el("input", {type: "text", role: "combobox", "aria-label": label, style: "width:4px;padding:0;border:0"}),
+    shown = el("div", {}, "Select a State"), box = el("div", {style: "border:1px solid #888;padding:8px"}, shown, el("div", {}, i));
+  box.onclick = () => options(box, choices, c => { shown.textContent = c; });
+  return el("div", {}, el("div", {class: "lbl"}, label), box); }
+// Like MOTER's date boxes: month, day and year are separate parts, only typed
+// digits count, and a finished date can be shown in words.
+function dateBox(label, words){ const [lab, i] = field(label), blank = ["MM", "DD", "YYYY"], at = [0, 3, 6]; let v = ["", "", ""], part;
+  const draw = () => { i.value = v.map((x, n) => x + blank[n].slice(x.length)).join("/");
+    if (part !== undefined) i.setSelectionRange(at[part] + v[part].length, at[part] + v[part].length); };
+  const go = n => { if (n >= 0 && n < 3) part = n; draw(); };
+  i.onfocus = () => go(v.some(Boolean) ? 2 : 0);
+  i.onkeydown = e => { if (e.key === "Tab") return;
+    if (e.key === "ArrowLeft") go(part - 1); else if (e.key === "ArrowRight") go(part + 1);
+    else if (e.key === "Delete") { v[part] = ""; draw(); } if (!/^\d$/.test(e.key)) e.preventDefault(); };
+  i.onbeforeinput = e => { e.preventDefault(); if (/^\d$/.test(e.data) && v[part].length < blank[part].length) { v[part] += e.data; draw(); } };
+  i.oninput = draw;
+  i.onkeyup = e => { if (/^\d$/.test(e.key) && v[part].length === blank[part].length) go(part + 1); };
+  i.onblur = () => { part = undefined; draw(); const [m, d, y] = v.map(Number);
+    if (m && d && y) i.value = words ? new Date(y, m - 1, d).toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"}) : `${m}/${d}/${y}`; };
+  draw(); return [lab, i]; }
 function radio(q, choices, v = "", on = () => {}){ const g = el("div", {role: "radiogroup"}, el("div", {}, q)), n = "r" + ++id;
   choices.forEach(c => { const r = el("input", {type: "radio", name: n, id: "f" + ++id, value: c});
     r.checked = c === v; r.onchange = () => on(c); g.append(r, el("label", {for: r.id}, c)); }); return g; }
@@ -42,29 +64,37 @@ const show = (...kids) => { M.replaceChildren(...kids); };
 const h = t => el("h2", {}, t);
 
 function basic(){ const fn = field("* First Name"), ln = field("* Last Name");
-  show(h("Basic Info"), h("Primary Named Insured Info"), ...fn, ...ln, ...field("* Date of Birth"),
+  show(h("Basic Info"), h("Primary Named Insured Info"), ...fn, ...ln, ...dateBox("* Date of Birth", true),
     ...field("* Primary Email"), ...field("* Phone Number"), ...field("* Address 1"), ...field("Address 2"),
-    ...field("* Zip Code"), ...field("* City"), combo("* State", states), ...field("* Effective Date"),
-    btn("Continue", () => { S.pni = `${fn[1].value} ${ln[1].value}`; document.getElementById("qn").textContent = "9000001"; vehicle(true); })); }
-function vehicle(first){ const vin = field("Enter VIN"), y = field("* Year"), mk = field("* Make"), md = field("* Model");
+    ...field("* Zip Code"), ...field("* City"), combo("* State", states), ...dateBox("* Effective Date"),
+    btn("Continue", () => { S.pni = `${fn[1].value} ${ln[1].value}`; document.getElementById("qn").textContent = "9000001"; vehicles(); })); }
+function vehicle(first){ const vin = field("Enter VIN"), y = field("* Year", "YYYY"), mk = field("* Make"), md = field("* Model");
   vin[1].onchange = () => { const v = VINS[vin[1].value]; if (v) [y, mk, md].forEach((f, i) => { f[1].value = v[i]; f[1].readOnly = true; }); };
-  show(h(first ? "Add your first vehicle" : "Add vehicle"), ...vin, ...y, ...mk, ...md,
+  show(h(first ? "Add your first vehicle" : "Add a Vehicle"), ...vin, ...y, ...mk, ...md,
     pick("* Vehicle Usage", ["Business", "Pleasure", "Commute", "Farm"], "Commute"), ...field("* Annual Mileage"),
     pick("* Vehicle Ownership", ["Owned", "Leased", "Financed"], "Owned"),
     pick("* How long have you had this vehicle?", ["Less than 1 month", "1-5 months", "6-12 months", "1-2 years", "3-4 years", "5 or more years", "Unknown"]),
     radio("Is this vehicle parked at the address above?", ["Yes", "No"], "Yes"), radio("Anti-theft Device?", ["Yes", "No"], "No"),
     btn("Cancel", vehicles), btn("Save", () => { S.vehicles.push(`${y[1].value} ${mk[1].value} ${md[1].value}`); vehicles(); })); }
-function vehicles(){ show(h("Select the Vehicle(s)"), ...S.vehicles.map(v => el("p", {}, v)),
+function vehicles(){ if (broken === "found") return show(h("Select the Vehicle(s)"), btn("Add another vehicle", () => vehicle(false)));
+  if (!S.vehicles.length) return show(h("Select the Vehicle(s)"), h("No vehicles found"),
+    btn("Add your first vehicle", () => vehicle(true)));
+  show(h("Select the Vehicle(s)"), ...S.vehicles.map(v => el("p", {}, v)),
   btn("Add another vehicle", () => vehicle(false)), btn("Next: Drivers", drivers)); }
-function drivers(){ show(h("Select the Driver(s)"), ...S.drivers.map(d => el("p", {}, d)),
+// Like MOTER, the customer's name arrives a moment after the driver list and is
+// copied only when the details page opens. Save does nothing without it.
+function drivers(){ if (S.contact === undefined){ S.contact = "";
+    setTimeout(() => S.contact = broken === "name" ? "" : S.pni, 100); }
+   show(h("Select the Driver(s)"), ...S.drivers.map(d => el("p", {}, d)),
   S.drivers.length ? "" : btn("Enter Details", () => driver(true)), btn("Add another driver", () => driver(false)),
   btn("Next: Coverages", coverages)); }
 function driver(first){ const claims = el("div"), dlg = el("div"), fn = field("* First Name"), ln = field("* Last Name");
+  if (first){ [fn[1].value, ln[1].value] = [S.contact.split(" ")[0], S.contact.split(" ").slice(1).join(" ")]; fn[1].disabled = ln[1].disabled = true; }
   const add = () => { const box = el("div", {role: "dialog"}, h("Add Accident"),
       pick("* Describe Incident", ["Acts of Nature/Weather Related", "Collision with another vehicle", "Theft/Vandalism/Fire", "Windshield/Glass Only"]),
       pick("* When did this happen?", ["Within the last year", "1-2 Years", "2-3 Years", "3-4 Years"]),
       radio("Did your insurance pay over $1,000?", ["Yes", "No"]), btn("Save", () => dlg.replaceChildren())); dlg.replaceChildren(box); };
-  show(h(first ? `${S.pni} (Primary Insured)` : "Add driver"), ...(first ? [] : [...fn, ...ln, ...field("* Date of Birth"),
+  show(h(first ? `${S.pni} (Primary Insured)` : "Add driver"), ...(first ? [...fn, ...ln] : [...fn, ...ln, ...dateBox("* Date of Birth", true),
       pick("* Relationship to PNI", ["Spouse", "Child", "Parent", "Other relative"])]),
     radio("Gender", ["Male", "Female"]), pick("* Marital Status", ["Single", "Married", "Widowed", "Divorced", "Domestic partner"]),
     ...field("SSN"), h("Driving History"), combo("License State", states), ...field("License Number"), ...field("* Age First Licensed"),
@@ -73,7 +103,7 @@ function driver(first){ const claims = el("div"), dlg = el("div"), fn = field("*
     radio("License expired, suspended, or revoked in last 3 years?", ["Yes", "No"], "No"),
     radio("Accidents, claims, violations, or other damages to a vehicle?", ["Yes", "No"], "No",
       c => claims.replaceChildren(...(c === "Yes" ? [btn("Add", add)] : []))), claims, dlg,
-    btn("Save", () => { S.drivers.push(first ? S.pni : `${fn[1].value} ${ln[1].value}`); drivers(); })); }
+    btn("Cancel", drivers), btn("Save", () => { if (!fn[1].value) return; S.drivers.push(first ? S.pni : `${fn[1].value} ${ln[1].value}`); drivers(); })); }
 // Choices as seen on MOTER's Coverages page. Property damage and UM/UIM follow the bodily injury limit.
 const BI = ["$30,000/$60,000", "$50,000/$100,000", "$100,000/$300,000", "$250,000/$500,000"],
   PD = {[BI[0]]: ["$15,000", "$25,000"], [BI[1]]: ["$25,000", "$50,000"], [BI[2]]: ["$50,000", "$100,000"], [BI[3]]: ["$100,000", "$250,000"]},
