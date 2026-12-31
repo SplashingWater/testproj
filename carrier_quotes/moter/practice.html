@@ -5,7 +5,7 @@
 body{font:16px/1.4 system-ui,sans-serif;max-width:640px;margin:0 auto;padding:0 16px 80px}
 .banner{background:#7a1f1f;color:#fff;padding:10px 14px;margin:0 -16px 16px;font-weight:600}
 label,.lbl{display:block;margin:12px 0 4px}input[type=text]{width:100%;padding:8px;box-sizing:border-box}
-button{padding:8px 14px;margin:10px 8px 0 0}.pick{width:100%;text-align:left;margin:0}
+button,.pick{padding:8px 14px;margin:10px 8px 0 0}.pick{width:100%;text-align:left;margin:0}
 [role=listbox]{border:1px solid #888}[role=option]{padding:6px 10px;cursor:pointer}
 [role=radiogroup]{margin:14px 0}[role=radiogroup] label{display:inline-block;margin-right:16px}
 [role=dialog]{border:2px solid #333;padding:12px;margin:12px 0}
@@ -24,13 +24,16 @@ const el = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag)
 let id = 0, S = {vehicles: [], drivers: [], cov: {}, pni: ""};
 const field = (label, v = "") => { const i = el("input", {type: "text", id: "f" + ++id, value: v});
   return [el("label", {for: i.id}, label), i]; };
-function options(host, choices, done){ host.parentNode.querySelector("[role=listbox]")?.remove();
+function options(host, choices, done, closed = () => {}){ host.parentNode.querySelector("[role=listbox]")?.remove();
   const box = el("div", {role: "listbox"}); choices.forEach(c => box.append(el("div", {role: "option",
-    onclick: () => { done(c); box.remove(); }}, c))); host.after(box); }
-function pick(label, choices, v = "", on = () => {}){ const b = el("button", {type: "button", class: "pick",
-    "aria-label": `${label} ${v}`}, v || " ");
-  b.onclick = () => options(b, choices, c => { if (broken === "choice" && label.includes("Usage")) return;
-    b.textContent = c; b.setAttribute("aria-label", `${label} ${c}`); on(c); });
+    onclick: () => { done(c); box.remove(); closed(); }}, c))); host.after(box); }
+// Like MOTER's dropdowns: an input drawn as a button, named by its value alone
+// from when it's opened until it loses focus.
+function pick(label, choices, v = "", on = () => {}){ const b = el("input", {type: "button", class: "pick", value: v});
+  const name = open => b.setAttribute("aria-label", open ? b.value : `${label} ${b.value}`); name(false);
+  b.onblur = () => name(false);
+  b.onclick = () => { b.focus(); name(true); options(b, choices, c => { if (broken === "choice" && label.includes("Usage")) return;
+    b.value = c; b.focus(); name(true); on(c); }); };
   return el("div", {}, el("div", {class: "lbl"}, label), b); }
 // Like MOTER's state lists: the search box stays empty and the choice shows beside it.
 function combo(label, choices){ const i = el("input", {type: "text", role: "combobox", "aria-label": label, style: "width:4px;padding:0;border:0"}),

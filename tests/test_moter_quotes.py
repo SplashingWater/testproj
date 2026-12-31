@@ -130,9 +130,14 @@ class SafetyTests(unittest.TestCase):
 
 @unittest.skipUnless(HAS_BROWSER, "needs the playwright package")
 class PracticeRunTests(unittest.TestCase):
+    def setUp(self):
+        for name, value in (("QUIET_MS", 20), ("RECORDS_WAIT_MS", 100)):
+            patch = mock.patch.object(filler, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+
     def run_practice(self, rec, query=""):
-        with practice_site.serve() as url, mock.patch.object(filler, "STEP_TIMEOUT_MS", 3000), \
-                mock.patch.object(filler, "RECORDS_WAIT_MS", 300):
+        with practice_site.serve() as url, mock.patch.object(filler, "STEP_TIMEOUT_MS", 3000):
             return filler.run(rec, url + query)
 
     def test_three_prices_and_quote_number(self):
