@@ -64,16 +64,19 @@ function basic(){ const fn = field("* First Name"), ln = field("* Last Name");
   show(h("Basic Info"), h("Primary Named Insured Info"), ...fn, ...ln, ...dateBox("* Date of Birth", true),
     ...field("* Primary Email"), ...field("* Phone Number"), ...field("* Address 1"), ...field("Address 2"),
     ...field("* Zip Code"), ...field("* City"), combo("* State", states), ...dateBox("* Effective Date"),
-    btn("Continue", () => { S.pni = `${fn[1].value} ${ln[1].value}`; document.getElementById("qn").textContent = "9000001"; vehicle(true); })); }
-function vehicle(first){ const vin = field("Enter VIN"), y = field("* Year"), mk = field("* Make"), md = field("* Model");
+    btn("Continue", () => { S.pni = `${fn[1].value} ${ln[1].value}`; document.getElementById("qn").textContent = "9000001"; vehicles(); })); }
+function vehicle(first){ const vin = field("Enter VIN"), y = field("* Year", "YYYY"), mk = field("* Make"), md = field("* Model");
   vin[1].onchange = () => { const v = VINS[vin[1].value]; if (v) [y, mk, md].forEach((f, i) => { f[1].value = v[i]; f[1].readOnly = true; }); };
-  show(h(first ? "Add your first vehicle" : "Add vehicle"), ...vin, ...y, ...mk, ...md,
+  show(h(first ? "Add your first vehicle" : "Add a Vehicle"), ...vin, ...y, ...mk, ...md,
     pick("* Vehicle Usage", ["Business", "Pleasure", "Commute", "Farm"], "Commute"), ...field("* Annual Mileage"),
     pick("* Vehicle Ownership", ["Owned", "Leased", "Financed"], "Owned"),
     pick("* How long have you had this vehicle?", ["Less than 1 month", "1-5 months", "6-12 months", "1-2 years", "3-4 years", "5 or more years", "Unknown"]),
     radio("Is this vehicle parked at the address above?", ["Yes", "No"], "Yes"), radio("Anti-theft Device?", ["Yes", "No"], "No"),
     btn("Cancel", vehicles), btn("Save", () => { S.vehicles.push(`${y[1].value} ${mk[1].value} ${md[1].value}`); vehicles(); })); }
-function vehicles(){ show(h("Select the Vehicle(s)"), ...S.vehicles.map(v => el("p", {}, v)),
+function vehicles(){ if (broken === "found") return show(h("Select the Vehicle(s)"), btn("Add another vehicle", () => vehicle(false)));
+  if (!S.vehicles.length) return show(h("Select the Vehicle(s)"), h("No vehicles found"),
+    btn("Add your first vehicle", () => vehicle(true)));
+  show(h("Select the Vehicle(s)"), ...S.vehicles.map(v => el("p", {}, v)),
   btn("Add another vehicle", () => vehicle(false)), btn("Next: Drivers", drivers)); }
 function drivers(){ show(h("Select the Driver(s)"), ...S.drivers.map(d => el("p", {}, d)),
   S.drivers.length ? "" : btn("Enter Details", () => driver(true)), btn("Add another driver", () => driver(false)),

@@ -23,9 +23,11 @@ from .plan import NeedsReview, build
 PROBLEM_DIR = os.path.expanduser("~/.quote_intake/moter-problems")
 LOCAL_HOSTS = {"127.0.0.1", "localhost"}
 LIVE_URL = "https://quote.moterinsurance.com/"
-STEP_TIMEOUT_MS = 15_000
+STEP_TIMEOUT_MS = 30_000
 # MOTER took 10 to 15 seconds to price each option.
 PRICE_TIMEOUT_MS = 60_000
+# How long MOTER gets to find cars it already has on record.
+RECORDS_WAIT_MS = 5_000
 # How long a live run waits for the person at the computer.
 PERSON_TIMEOUT_MS = 10 * 60_000
 
@@ -183,6 +185,13 @@ class _Page:
             card = box.locator("xpath=ancestor::div").filter(has=label).last
             self.choose(amount_label, amount, scope=card)
 
+    def settle(self):
+        """Give MOTER time to finish loading. Entries are read back anyway."""
+        try:
+            self.page.wait_for_load_state("networkidle", timeout=STEP_TIMEOUT_MS)
+        except Exception:
+            pass
+
     def click(self, name):
         self.page.get_by_role("button", name=name, exact=True).click()
 
@@ -199,19 +208,27 @@ def _basic(p, basic, live):
     if live:
         print("Basic Info is filled in. Check it in the window, then click Continue there. That "
               "agrees to calls and texts from MOTER, as the customer did in the form.", flush=True)
-        p.at("Add your first vehicle", "Basic Info, waiting for someone to click Continue",
+        p.at("Select the Vehicle(s)", "Basic Info, waiting for someone to click Continue",
              timeout=PERSON_TIMEOUT_MS)
     else:
         p.click("Continue")
 
 
 def _vehicles(p, vehicles):
+    p.at("Select the Vehicle(s)", "Vehicles")
+    # The list looks empty until MOTER finishes searching its records.
+    p.page.wait_for_timeout(RECORDS_WAIT_MS)
+    if not p.page.get_by_role("button", name="Add your first vehicle", exact=True).count():
+        p.fail("MOTER already lists cars for this customer, so a person needs to choose which to insure")
+    p.click("Add your first vehicle")
     for i, v in enumerate(vehicles):
-        p.at("Add your first vehicle" if i == 0 else "Add vehicle", f"Vehicles, car {i + 1}")
+        p.at("Add your first vehicle" if i == 0 else "Add a Vehicle", f"Vehicles, car {i + 1}")
         p.text("Enter VIN", v["vin"])
-        year = p.page.get_by_role("textbox", name=p._name("Year")).first
+        # Year starts as "YYYY". MOTER swaps in a locked box once it knows the VIN.
+        year = p.page.locator("input[readonly]").and_(
+            p.page.get_by_role("textbox", name=p._name("Year"))).first
         try:
-            p.page.wait_for_function("el => el.value", arg=year.element_handle())
+            year.wait_for()
         except Exception:
             p.fail("MOTER didn't recognize the VIN")
         make = p.page.get_by_role("textbox", name=p._name("Make")).first.input_value()
@@ -351,12 +368,8 @@ def run(record, url, headless=True, live=False):
                 page.route("**/*", lambda route: route.continue_()
                            if urlparse(route.request.url).hostname in LOCAL_HOSTS else route.abort())
             page.goto(url)
-            try:
-                # MOTER keeps loading after the form shows; typing too soon can be lost.
-                page.wait_for_load_state("networkidle", timeout=STEP_TIMEOUT_MS)
-            except PlaywrightError:
-                pass  # Every entry is read back anyway.
             p = _Page(page)
+            p.settle()  # MOTER keeps loading after the form shows; typing too soon can be lost.
             try:
                 _basic(p, plan["basic"], live)
                 _vehicles(p, plan["vehicles"])

@@ -126,7 +126,8 @@ class SafetyTests(unittest.TestCase):
 @unittest.skipUnless(HAS_BROWSER, "needs the playwright package")
 class PracticeRunTests(unittest.TestCase):
     def run_practice(self, rec, query=""):
-        with practice_site.serve() as url, mock.patch.object(filler, "STEP_TIMEOUT_MS", 3000):
+        with practice_site.serve() as url, mock.patch.object(filler, "STEP_TIMEOUT_MS", 3000), \
+                mock.patch.object(filler, "RECORDS_WAIT_MS", 300):
             return filler.run(rec, url + query)
 
     def test_three_prices_and_quote_number(self):
@@ -207,6 +208,7 @@ class PracticeRunTests(unittest.TestCase):
         wrong_car = record()
         wrong_car["vehicles"][0]["make"] = "Toyota"
         for rec, query, words in ((record(), "?break=price", "price"),
+                                  (record(), "?break=found", "already lists cars"),
                                   (record(), "?break=choice", "didn't keep|has no choice"),
                                   (wrong_car, "", "VIN belongs to")):
             r = rec
