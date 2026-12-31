@@ -218,6 +218,7 @@ class PracticeRunTests(unittest.TestCase):
         wrong_car = record()
         wrong_car["vehicles"][0]["make"] = "Toyota"
         for rec, query, words in ((record(), "?break=price", "price"),
+                                  (record(), "?break=name", "didn't load the customer's name"),
                                   (record(), "?break=found", "already lists cars"),
                                   (record(), "?break=choice", "didn't keep|has no choice"),
                                   (wrong_car, "", "VIN belongs to")):

@@ -31,6 +31,8 @@ PRICE_TIMEOUT_MS = 60_000
 # saved, so a second change made too soon can be undone. No traffic for this
 # long means it has finished.
 QUIET_MS = 700
+# How often to open the main driver's page before giving up on a blank one.
+OPEN_TRIES = 5
 # How long MOTER gets to find cars it already has on record.
 RECORDS_WAIT_MS = 5_000
 # How long a live run waits for the person at the computer.
@@ -131,7 +133,7 @@ class _Page:
         raise StepFailed(f"{self.where}: {what}")
 
     def at(self, heading, where=None, timeout=None):
-        self.where = where or heading
+        self.where = where or self.where
         self.page.get_by_role("heading", name=heading).first.wait_for(timeout=timeout)
 
     def text(self, label, value, scope=None):
@@ -282,12 +284,33 @@ def _vehicles(p, vehicles):
     p.click("Next: Drivers")
 
 
+def _open_main_driver(p, first_name):
+    """MOTER loads the customer's name and birth date after it shows the driver
+    list. Opened too soon, the details page leaves them blank and its Save
+    button does nothing, so go back and open it again."""
+    where = "Drivers, driver 1"
+    for _ in range(OPEN_TRIES):
+        p.settle()
+        p.click("Enter Details")
+        p.at("Driving History", where)
+        shown = p.page.get_by_role("textbox", name=p._name("First Name")).first.input_value().strip()
+        if shown:
+            if shown.lower() != first_name.strip().lower():
+                p.fail("MOTER opened a different driver than the customer")
+            return
+        p.click("Cancel")
+        p.at("Select the Driver(s)", where)
+    p.fail("MOTER didn't load the customer's name and birth date")
+
+
 def _drivers(p, drivers):
     p.at("Select the Driver(s)", "Drivers")
     for i, d in enumerate(drivers):
-        p.click("Enter Details" if i == 0 else "Add another driver")
-        p.at("Driving History", f"Drivers, driver {i + 1}")
-        if i > 0:
+        if i == 0:
+            _open_main_driver(p, d["first"])
+        else:
+            p.click("Add another driver")
+            p.at("Driving History", f"Drivers, driver {i + 1}")
             p.text("First Name", d["first"])
             p.text("Last Name", d["last"])
             p.date("Date of Birth", d["dob"])
@@ -311,7 +334,8 @@ def _drivers(p, drivers):
             box.get_by_role("button", name="Save", exact=True).click()
             box.wait_for(state="hidden")
         p.click("Save")
-        p.at("Select the Driver(s)", "Drivers")
+        p.at("Select the Driver(s)")
+        p.settle()  # MOTER is still saving after it shows the list again.
     p.click("Next: Coverages")
 
 

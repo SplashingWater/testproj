@@ -81,15 +81,20 @@ function vehicles(){ if (broken === "found") return show(h("Select the Vehicle(s
     btn("Add your first vehicle", () => vehicle(true)));
   show(h("Select the Vehicle(s)"), ...S.vehicles.map(v => el("p", {}, v)),
   btn("Add another vehicle", () => vehicle(false)), btn("Next: Drivers", drivers)); }
-function drivers(){ show(h("Select the Driver(s)"), ...S.drivers.map(d => el("p", {}, d)),
+// Like MOTER, the customer's name arrives a moment after the driver list and is
+// copied only when the details page opens. Save does nothing without it.
+function drivers(){ if (S.contact === undefined){ S.contact = "";
+    setTimeout(() => S.contact = broken === "name" ? "" : S.pni, 100); }
+   show(h("Select the Driver(s)"), ...S.drivers.map(d => el("p", {}, d)),
   S.drivers.length ? "" : btn("Enter Details", () => driver(true)), btn("Add another driver", () => driver(false)),
   btn("Next: Coverages", coverages)); }
 function driver(first){ const claims = el("div"), dlg = el("div"), fn = field("* First Name"), ln = field("* Last Name");
+  if (first){ [fn[1].value, ln[1].value] = [S.contact.split(" ")[0], S.contact.split(" ").slice(1).join(" ")]; fn[1].disabled = ln[1].disabled = true; }
   const add = () => { const box = el("div", {role: "dialog"}, h("Add Accident"),
       pick("* Describe Incident", ["Acts of Nature/Weather Related", "Collision with another vehicle", "Theft/Vandalism/Fire", "Windshield/Glass Only"]),
       pick("* When did this happen?", ["Within the last year", "1-2 Years", "2-3 Years", "3-4 Years"]),
       radio("Did your insurance pay over $1,000?", ["Yes", "No"]), btn("Save", () => dlg.replaceChildren())); dlg.replaceChildren(box); };
-  show(h(first ? `${S.pni} (Primary Insured)` : "Add driver"), ...(first ? [] : [...fn, ...ln, ...dateBox("* Date of Birth", true),
+  show(h(first ? `${S.pni} (Primary Insured)` : "Add driver"), ...(first ? [...fn, ...ln] : [...fn, ...ln, ...dateBox("* Date of Birth", true),
       pick("* Relationship to PNI", ["Spouse", "Child", "Parent", "Other relative"])]),
     radio("Gender", ["Male", "Female"]), pick("* Marital Status", ["Single", "Married", "Widowed", "Divorced", "Domestic partner"]),
     ...field("SSN"), h("Driving History"), combo("License State", states), ...field("License Number"), ...field("* Age First Licensed"),
@@ -98,7 +103,7 @@ function driver(first){ const claims = el("div"), dlg = el("div"), fn = field("*
     radio("License expired, suspended, or revoked in last 3 years?", ["Yes", "No"], "No"),
     radio("Accidents, claims, violations, or other damages to a vehicle?", ["Yes", "No"], "No",
       c => claims.replaceChildren(...(c === "Yes" ? [btn("Add", add)] : []))), claims, dlg,
-    btn("Save", () => { S.drivers.push(first ? S.pni : `${fn[1].value} ${ln[1].value}`); drivers(); })); }
+    btn("Cancel", drivers), btn("Save", () => { if (!fn[1].value) return; S.drivers.push(first ? S.pni : `${fn[1].value} ${ln[1].value}`); drivers(); })); }
 // Choices as seen on MOTER's Coverages page. Property damage and UM/UIM follow the bodily injury limit.
 const BI = ["$30,000/$60,000", "$50,000/$100,000", "$100,000/$300,000", "$250,000/$500,000"],
   PD = {[BI[0]]: ["$15,000", "$25,000"], [BI[1]]: ["$25,000", "$50,000"], [BI[2]]: ["$50,000", "$100,000"], [BI[3]]: ["$100,000", "$250,000"]},
