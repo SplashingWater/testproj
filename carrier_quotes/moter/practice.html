@@ -32,8 +32,27 @@ function pick(label, choices, v = "", on = () => {}){ const b = el("button", {ty
   b.onclick = () => options(b, choices, c => { if (broken === "choice" && label.includes("Usage")) return;
     b.textContent = c; b.setAttribute("aria-label", `${label} ${c}`); on(c); });
   return el("div", {}, el("div", {class: "lbl"}, label), b); }
-function combo(label, choices){ const i = el("input", {type: "text", role: "combobox", "aria-label": label});
-  i.onclick = () => options(i, choices, c => { i.value = c; }); return el("div", {}, el("div", {class: "lbl"}, label), i); }
+// Like MOTER's state lists: the search box stays empty and the choice shows beside it.
+function combo(label, choices){ const i = el("input", {type: "text", role: "combobox", "aria-label": label, style: "width:4px;padding:0;border:0"}),
+    shown = el("div", {}, "Select a State"), box = el("div", {style: "border:1px solid #888;padding:8px"}, shown, el("div", {}, i));
+  box.onclick = () => options(box, choices, c => { shown.textContent = c; });
+  return el("div", {}, el("div", {class: "lbl"}, label), box); }
+// Like MOTER's date boxes: month, day and year are separate parts, only typed
+// digits count, and a finished date can be shown in words.
+function dateBox(label, words){ const [lab, i] = field(label), blank = ["MM", "DD", "YYYY"], at = [0, 3, 6]; let v = ["", "", ""], part;
+  const draw = () => { i.value = v.map((x, n) => x + blank[n].slice(x.length)).join("/");
+    if (part !== undefined) i.setSelectionRange(at[part] + v[part].length, at[part] + v[part].length); };
+  const go = n => { if (n >= 0 && n < 3) part = n; draw(); };
+  i.onfocus = () => go(v.some(Boolean) ? 2 : 0);
+  i.onkeydown = e => { if (e.key === "Tab") return;
+    if (e.key === "ArrowLeft") go(part - 1); else if (e.key === "ArrowRight") go(part + 1);
+    else if (e.key === "Delete") { v[part] = ""; draw(); } if (!/^\d$/.test(e.key)) e.preventDefault(); };
+  i.onbeforeinput = e => { e.preventDefault(); if (/^\d$/.test(e.data) && v[part].length < blank[part].length) { v[part] += e.data; draw(); } };
+  i.oninput = draw;
+  i.onkeyup = e => { if (/^\d$/.test(e.key) && v[part].length === blank[part].length) go(part + 1); };
+  i.onblur = () => { part = undefined; draw(); const [m, d, y] = v.map(Number);
+    if (m && d && y) i.value = words ? new Date(y, m - 1, d).toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"}) : `${m}/${d}/${y}`; };
+  draw(); return [lab, i]; }
 function radio(q, choices, v = "", on = () => {}){ const g = el("div", {role: "radiogroup"}, el("div", {}, q)), n = "r" + ++id;
   choices.forEach(c => { const r = el("input", {type: "radio", name: n, id: "f" + ++id, value: c});
     r.checked = c === v; r.onchange = () => on(c); g.append(r, el("label", {for: r.id}, c)); }); return g; }
@@ -42,9 +61,9 @@ const show = (...kids) => { M.replaceChildren(...kids); };
 const h = t => el("h2", {}, t);
 
 function basic(){ const fn = field("* First Name"), ln = field("* Last Name");
-  show(h("Basic Info"), h("Primary Named Insured Info"), ...fn, ...ln, ...field("* Date of Birth"),
+  show(h("Basic Info"), h("Primary Named Insured Info"), ...fn, ...ln, ...dateBox("* Date of Birth", true),
     ...field("* Primary Email"), ...field("* Phone Number"), ...field("* Address 1"), ...field("Address 2"),
-    ...field("* Zip Code"), ...field("* City"), combo("* State", states), ...field("* Effective Date"),
+    ...field("* Zip Code"), ...field("* City"), combo("* State", states), ...dateBox("* Effective Date"),
     btn("Continue", () => { S.pni = `${fn[1].value} ${ln[1].value}`; document.getElementById("qn").textContent = "9000001"; vehicle(true); })); }
 function vehicle(first){ const vin = field("Enter VIN"), y = field("* Year"), mk = field("* Make"), md = field("* Model");
   vin[1].onchange = () => { const v = VINS[vin[1].value]; if (v) [y, mk, md].forEach((f, i) => { f[1].value = v[i]; f[1].readOnly = true; }); };
@@ -64,7 +83,7 @@ function driver(first){ const claims = el("div"), dlg = el("div"), fn = field("*
       pick("* Describe Incident", ["Acts of Nature/Weather Related", "Collision with another vehicle", "Theft/Vandalism/Fire", "Windshield/Glass Only"]),
       pick("* When did this happen?", ["Within the last year", "1-2 Years", "2-3 Years", "3-4 Years"]),
       radio("Did your insurance pay over $1,000?", ["Yes", "No"]), btn("Save", () => dlg.replaceChildren())); dlg.replaceChildren(box); };
-  show(h(first ? `${S.pni} (Primary Insured)` : "Add driver"), ...(first ? [] : [...fn, ...ln, ...field("* Date of Birth"),
+  show(h(first ? `${S.pni} (Primary Insured)` : "Add driver"), ...(first ? [] : [...fn, ...ln, ...dateBox("* Date of Birth", true),
       pick("* Relationship to PNI", ["Spouse", "Child", "Parent", "Other relative"])]),
     radio("Gender", ["Male", "Female"]), pick("* Marital Status", ["Single", "Married", "Widowed", "Divorced", "Domestic partner"]),
     ...field("SSN"), h("Driving History"), combo("License State", states), ...field("License Number"), ...field("* Age First Licensed"),

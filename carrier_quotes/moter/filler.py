@@ -120,9 +120,37 @@ class _Page:
         if strip(box.input_value()) != strip(value):
             self.fail(f"\"{label}\" didn't keep what was entered")
 
+    def date(self, label, value, scope=None):
+        """Type MM/DD/YYYY into MOTER's date box.
+
+        The box holds separate month, day and year parts. It ignores text put
+        in all at once, moves on by itself after the last digit of a part, and
+        can show the finished date as "Dec 13, 1987".
+        """
+        box = (scope or self.page).get_by_role("textbox", name=self._name(label)).first
+        box.focus()
+        for _ in range(3):
+            box.press("ArrowLeft")
+        for part in value.split("/"):
+            box.press("Delete")
+            box.press_sequentially(part, delay=30)
+        box.press("Tab")
+        shown = box.input_value()
+        for style in ("%m/%d/%Y", "%b %d, %Y"):
+            try:
+                if datetime.strptime(shown, style) == datetime.strptime(value, "%m/%d/%Y"):
+                    return
+            except ValueError:
+                pass
+        self.fail(f"\"{label}\" didn't keep what was entered")
+
     def choose(self, label, choice, scope=None, role="button"):
         root = scope or self.page
         control = root.get_by_role(role, name=self._name(label)).first
+        if role == "combobox":
+            # These have a tiny search box that stays empty; the block around
+            # it is what opens the list and shows the choice.
+            control = control.locator("xpath=../..")
         control.click()
         option = self.page.get_by_role("option", name=choice, exact=True)
         try:
@@ -132,8 +160,7 @@ class _Page:
         # MOTER can rename a dropdown once it has a value, so hold on to this one.
         control = control.element_handle()
         option.first.click()
-        shown = control.input_value() if role == "combobox" else control.inner_text()
-        if choice not in shown:
+        if choice not in control.inner_text():
             self.fail(f"\"{label}\" didn't keep \"{choice}\"")
 
     def radio(self, question, choice, scope=None):
@@ -165,6 +192,8 @@ def _basic(p, basic, live):
     for label, value in basic.items():
         if label == "State":
             p.choose(label, value, role="combobox")
+        elif label in ("Date of Birth", "Effective Date"):
+            p.date(label, value)
         elif value:
             p.text(label, value)
     if live:
@@ -210,7 +239,7 @@ def _drivers(p, drivers):
         if i > 0:
             p.text("First Name", d["first"])
             p.text("Last Name", d["last"])
-            p.text("Date of Birth", d["dob"])
+            p.date("Date of Birth", d["dob"])
             p.choose("Relationship to", d["relationship"])
         p.radio("Gender", d["Gender"])
         p.choose("Marital Status", d["Marital Status"])
@@ -322,6 +351,11 @@ def run(record, url, headless=True, live=False):
                 page.route("**/*", lambda route: route.continue_()
                            if urlparse(route.request.url).hostname in LOCAL_HOSTS else route.abort())
             page.goto(url)
+            try:
+                # MOTER keeps loading after the form shows; typing too soon can be lost.
+                page.wait_for_load_state("networkidle", timeout=STEP_TIMEOUT_MS)
+            except PlaywrightError:
+                pass  # Every entry is read back anyway.
             p = _Page(page)
             try:
                 _basic(p, plan["basic"], live)
