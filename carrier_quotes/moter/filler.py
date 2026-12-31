@@ -81,6 +81,12 @@ def parse_quote_number(text):
     return found.pop()
 
 
+def _what_was_missing(error):
+    """Name the box or button Playwright was waiting for, if it says."""
+    wanted = re.search(r"waiting for (.+)", str(error))
+    return wanted.group(1).strip()[:200] if wanted else type(error).__name__
+
+
 def _save_picture(page):
     """Keep a picture of the page a live run stopped on. Return its path, or None."""
     try:
@@ -381,7 +387,7 @@ def run(record, url, headless=True, live=False):
                                         **_price_option(p, answers, len(plan["vehicles"]))}
             except (PlaywrightError, StepFailed) as e:
                 why = str(e) if isinstance(e, StepFailed) else (
-                    f"{p.where}: the page didn't respond as expected ({type(e).__name__})")
+                    f"{p.where}: the page didn't respond as expected ({_what_was_missing(e)})")
                 picture = _save_picture(page) if live else None
                 raise StepFailed(why + (f". A picture of the page is in {picture}"
                                         if picture else "")) from e

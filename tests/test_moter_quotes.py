@@ -115,6 +115,11 @@ class SafetyTests(unittest.TestCase):
             with self.assertRaises(filler.StepFailed):
                 filler.parse_price(text)
 
+    def test_a_timeout_names_what_was_missing(self):
+        error = Exception('Locator.click: Timeout 1ms exceeded.\nCall log:\n  - waiting for get_by_role("button", name="Save")\n')
+        self.assertEqual(filler._what_was_missing(error), 'get_by_role("button", name="Save")')
+        self.assertEqual(filler._what_was_missing(Exception("closed")), "Exception")
+
     def test_quote_number_from_the_footer(self):
         self.assertEqual(filler.parse_quote_number("Quote number: 5003892\nQuote #:\n5003892"), "5003892")
         with self.assertRaises(filler.StepFailed):
